@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#12203b" />
+    <title>Pineshift | Little Bear Creek</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%235effdf' d='M20 2 2 34h9l9-16 5 9H19l-4 7h23z'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Pineshift 3D game" tabindex="-1"></canvas>
+    <div id="shade"></div>
+    <div id="impact"></div>
+    <div id="loading" role="status">Waking up Little Bear Creek&hellip;</div>
+    <svg class="library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol id="mark" viewBox="0 0 48 40">
+        <path fill="currentColor" d="M24 1 2 39h10l12-21 7 12H21l-5 9h30Z"/>
+        <path fill="currentColor" d="M4 6h12l-4 7H0zm40 0H32l4 7h12z"/>
+      </symbol>
+      <symbol id="gate-icon" viewBox="0 0 24 24">
+        <path d="M12 1 22 12 12 23 2 12Z" fill="none" stroke="currentColor" stroke-width="2.5"/>
+        <path fill="currentColor" d="m12 7 4 5-4 5-4-5z"/>
+      </symbol>
+      <symbol id="duck-icon" viewBox="0 0 24 24">
+        <path fill="currentColor" fill-rule="evenodd" d="M14 3a5 5 0 0 1 5 4l4 1-1 2h-3l-1 2c6 5 1 9-4 9H9C3 21 1 16 1 10l6 2 4-1a5 5 0 0 1 3-8Zm1 3a1.3 1.3 0 1 0 .1 2.6A1.3 1.3 0 0 0 15 6Z"/>
+      </symbol>
+    </svg>
+    <main id="title" hidden>
+      <div class="locale eyebrow"><svg><use href="#mark"/></svg><span>Little Bear Creek</span><i></i><span>Woodinville, WA</span></div>
+      <div class="intro">
+        <div class="eyebrow overline"><b class="slashes"></b> A solo sky-runner adventure</div>
+        <h1 aria-label="Pineshift">
+          <svg viewBox="0 0 651 100" role="img" aria-label="Pineshift">
+            <g transform="translate(19 1) skewX(-11)" fill="currentColor" fill-rule="evenodd">
+              <path d="M0 98V0H64L76 12V54L64 66H25V98ZM25 21V45H51V21Z"/>
+              <path d="M85 0H110V98H85Z"/>
+              <path d="M121 98V0H148L177 53V0H201V98H175L145 45V98Z"/>
+              <path d="M212 0H282L276 21H237V38H275V58H237V77H282L276 98H212Z"/>
+              <g fill="#68ffe3">
+                <path d="M306 0H370L363 21H320V37H358L370 49V85L357 98H291L298 77H344V60H307L295 48V12Z"/>
+                <path d="M380 0H405V37H433V0H458V98H433V59H405V98H380Z"/>
+                <path d="M470 0H495V98H470Z"/>
+                <path d="M506 0H572L566 21H531V40H567V61H531V98H506Z"/>
+                <path d="M581 0H636L630 22H614V98H589V22H575Z"/>
+              </g>
+            </g>
+          </svg>
+        </h1>
+        <p>Fly over the neighborhood. Chain punches and spells in the sky gates. Bring three lost ducks home.</p>
+        <div class="buttons">
+          <button class="primary" data-action="play" id="play">Start adventure</button>
+          <button class="quiet" data-action="scenic">Scenic tour</button>
+          <button class="quiet" data-action="guide">Field guide</button>
+        </div>
+      </div>
+      <div class="title-bottom"><span id="save-state">Solo &nbsp; / &nbsp; Progress saved on this device</span></div>
+    </main>
+    <div id="tour" hidden>
+      <button class="quiet" data-action="back">Esc &nbsp; / &nbsp; Back</button>
+      <nav aria-label="Scenic tour">
+        <span>Drag to orbit &nbsp; &middot; &nbsp; Scroll to zoom</span>
+        <button data-action="previous" aria-label="Previous view">&#8249;</button>
+        <strong id="shot" aria-live="polite"></strong>
+        <button data-action="next" aria-label="Next view">&#8250;</button>
+      </nav>
+    </div>
+    <div id="utilities" hidden>
+      <button id="lighting" data-action="lighting" aria-label="Toggle after dark" aria-pressed="false">
+        <kbd>N</kbd> <span id="time-label">After dark</span>
+      </button>
+      <button id="audio" data-action="sound" aria-label="Toggle sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4Z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="silent" d="m16 9 6 6m0-6-6 6"/></svg>
+      </button>
+      <button data-action="fullscreen" id="fullscreen" aria-label="Toggle fullscreen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+      </button>
+    </div>
+    <div id="hud" hidden>
+      <section class="location">
+        <div class="eyebrow"><svg><use href="#mark"/></svg><span id="place"></span></div>
+        <div id="objective"></div>
+        <div id="score">
+          <svg class="cyan"><use href="#gate-icon"/></svg><span id="clears"></span>
+          <svg class="gold"><use href="#duck-icon"/></svg><span id="finds"></span>
+        </div>
+      </section>
+      <div id="scanner">
+        <canvas id="radar" width="360" height="360"></canvas>
+        <span id="map-hint"><kbd>M</kbd> Travel map</span>
+      </div>
+      <div id="target" hidden><span></span><b></b></div>
+      <div id="enemy" hidden><div></div><progress max="1"></progress></div>
+      <div id="interaction" hidden></div>
+      <div id="toast" role="status" hidden></div>
+      <div id="life" hidden><div class="eyebrow">Shield <span id="danger" hidden>Dodge!</span><strong id="hp"></strong></div><progress max="100"></progress></div>
+      <div id="actions">
+        <span id="dash"></span>
+        <span id="jump"><kbd>Space</kbd> Jump &times;2</span>
+        <span id="flight"><kbd>R</kbd> <b></b> <strong></strong><progress max="1" aria-label="Flight charge"></progress></span>
+        <span id="combo"><kbd>F</kbd> Combo <i></i><i></i><i></i></span>
+        <span id="gauntlet"></span><span id="vortex"></span><span id="nova"></span>
+      </div>
+      <div id="hints"></div>
+    </div>
+    <div id="overlay" hidden>
+      <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading"></section>
+    </div>
+    <div id="notice" hidden role="alert"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

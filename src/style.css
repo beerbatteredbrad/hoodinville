@@ -1,0 +1,209 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  --aqua: #68ffe3;
+  --amber: #ffc356;
+  --paper: #fffaf0;
+  --navy: #101d35;
+  --edge: clamp(20px, 4.5vw, 96px);
+  color: var(--paper);
+  background: var(--navy);
+  user-select: none;
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+body { overflow: hidden }
+[hidden], .library { display: none !important }
+canvas { display: block }
+#game, #loading, #title, #overlay, #shade, #impact, #hud { position: fixed; inset: 0; width: 100%; height: 100% }
+#game { outline: none; touch-action: none }
+#loading { display: grid; place-items: center; text-align: center; padding: 12%; font-weight: 650; background: var(--navy); z-index: 9 }
+#shade, #hud, #impact { pointer-events: none }
+#shade { background: radial-gradient(ellipse, transparent 48%, rgba(13,17,53,.23)) }
+#impact { opacity: 0; background: radial-gradient(ellipse, transparent 43%, #ff3358bc) }
+#title {
+  background: linear-gradient(90deg, #07152cf2 0, #0e1f3bcb 21%, #17244178 40%, transparent 67%),
+              linear-gradient(0deg, #10173087, transparent 23%, transparent 87%, #12193825);
+}
+button, kbd, .eyebrow, .title-bottom, #hints, #target, #scanner, #interaction, #toast, #actions, #enemy {
+  font-family: "Bahnschrift", "Arial Narrow", "Segoe UI", sans-serif;
+  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: .08em;
+}
+.eyebrow { display: flex; align-items: center; gap: .9em; font-size: clamp(11px, 1.04vw, 16px); letter-spacing: .155em }
+.locale, .title-bottom { position: absolute; left: var(--edge) }
+.locale { top: 5.7%; font-size: clamp(10px, .93vw, 15px) }
+.locale svg, .location svg { width: 2.8em; height: 2.3em; color: var(--aqua) }
+.locale i { width: 1px; height: 1.25em; background: #ffffff6b; transform: rotate(18deg) }
+.intro { position: absolute; top: 50%; transform: translateY(-49%); left: var(--edge); width: 51%; max-width: 900px }
+.overline { color: var(--aqua); margin-left: .27vw }
+.slashes { display: inline-block; width: 2.16em; height: .94em; transform: skewX(-22deg); background: repeating-linear-gradient(90deg,currentColor 0 .46em,transparent .46em .76em) }
+h1 { margin: clamp(13px, 2.4vh, 30px) 0 0 -.54vw; filter: drop-shadow(0 6px 1px #06163144) }
+h1 svg { width: 100%; display: block; overflow: visible }
+.intro p { margin: clamp(15px, 3.3vh, 45px) 0 clamp(23px, 5.3vh, 70px); font-size: clamp(15px, 1.4vw, 24px); max-width: 24em; line-height: 1.48; text-shadow: 0 1px 6px #0e193a; font-weight: 500; text-wrap: balance }
+.buttons, #utilities { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(10px,1vw,18px) }
+button {
+  position: relative;
+  border: 0;
+  color: var(--paper);
+  background: #11213dc9;
+  padding: 0 clamp(17px,1.7vw,34px);
+  min-height: clamp(44px,4.24vw,68px);
+  font-size: clamp(12px,1.15vw,19px);
+  cursor: pointer;
+  transition: background .16s, transform .16s, color .16s;
+  clip-path: polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);
+}
+button.primary { background: var(--amber); color: #121f37 }
+button.primary::after { content: ""; display: inline-block; margin-left: 1.38em; width: .5em; height: .5em; border-right: .19em solid; border-top: .19em solid; transform: rotate(45deg) translateY(-.04em) }
+button.quiet { background: #30435ee0; box-shadow: inset 0 0 0 1px #e4ffff45 }
+button:hover, button:focus-visible { outline: none; color: var(--navy); background: var(--aqua); transform: translateY(-2px) }
+button.primary:hover, button.primary:focus-visible { background: #ffdf8e }
+button:active { transform: scale(.98) }
+.title-bottom { bottom: 5.8%; color: #deedf5; font-size: clamp(10px, .87vw, 14px); letter-spacing: .12em }
+#utilities { position: fixed; top: 4.9%; right: var(--edge); z-index: 4 }
+#utilities button { display: grid; place-items: center; padding: 0; width: 44px; min-height: 42px }
+#utilities svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round }
+#utilities #lighting { display: flex; padding-inline: 14px; width: auto; font-size: 12px; gap: .5em }
+#lighting kbd { background: var(--amber) }
+#tour { position: fixed; top: 4.9%; left: var(--edge) }
+#tour > button { font-size: 12px; min-height: 42px }
+#tour nav {
+  position: fixed; left: 50%; bottom: 5%; transform: translateX(-50%); background: #0b1a32ed;
+  display: flex; align-items: center; box-shadow: 0 6px 22px #07132666; text-align: center; white-space: nowrap;
+}
+#tour nav button { font-size: 27px; min-height: 48px; clip-path: none }
+#tour nav span { position: absolute; bottom: 115%; width: 100%; font-size: 13px; font-weight: 600; text-shadow: 0 1px 4px #000 }
+#shot { min-width: min(56vw,265px); padding: 0 11px; font-size: clamp(12px,1vw,15px); white-space: pre }
+.guide a { color: var(--aqua) }
+#silent, .muted #waves { display: none }
+.muted #silent { display: initial }
+#hud { font-size: clamp(12px,1vw,17px); --pad: clamp(16px,2.55vw,48px) }
+.location {
+  position: absolute; top: var(--pad); left: var(--pad); padding: 1em 3.2em 1em 1.16em;
+  background: linear-gradient(105deg,#0c1934ed,#152344c9 70%,#1324415e);
+  border-left: .25em solid var(--aqua); clip-path: polygon(0 0,100% 0,calc(100% - 1.6em) 100%,0 100%);
+}
+.location .eyebrow { font-size: .92em; letter-spacing: .1em; gap: .55em; color: var(--aqua) }
+.location .eyebrow svg { height: 1.35em; width: 1.54em }
+#objective { font-weight: 620; font-size: 1.22em; margin: .34em 0 }
+#score { display: flex; align-items: center; gap: .4em; font-weight: 680; font-size: 1.01em }
+#score svg { height: 1.2em; width: 1.2em }
+#score span { margin-right: 1.1em }
+.cyan, #score .cyan { color: var(--aqua) }
+.gold, #score .gold { color: var(--amber) }
+#scanner { position: absolute; top: var(--pad); right: var(--pad); display: grid; gap: .65em; justify-items: center; font-size: .9em }
+#radar { width: clamp(118px,min(14vw,24vh),232px); height: auto; filter: drop-shadow(0 3px 10px #05132961) }
+#scanner span, #hints, #actions > span, #life, #interaction, #toast { background: #0e1b36d9; padding: .57em .88em; border-radius: 3px }
+kbd { display: inline-block; color: var(--navy); background: var(--paper); min-width: 1.56em; font-size: .95em; padding: .26em .4em .2em; text-align: center; border-radius: 3px; margin-right: .35em }
+#actions { position: absolute; right: var(--pad); bottom: var(--pad); display: flex; gap: .6em; white-space: nowrap }
+#actions > span { position: relative; border-bottom: 3px solid var(--accent, var(--aqua)) }
+#hud:not([data-zone="arena"]) :is(#combo,#gauntlet,#vortex,#nova) { display: none }
+#gauntlet { --accent: var(--amber) }
+#vortex { --accent: #d7a9ff }
+#nova { --accent: #8adfff }
+#actions kbd { background: var(--accent, var(--paper)) }
+#actions > .spent { border-color: #607c96; color: #c2c6d4 }
+#actions .spent kbd { background: #b0bacd }
+#actions small { position: absolute; right: 0; bottom: 100%; padding: .27em .54em; background: #0e1b36d9; color: white; font-variant-numeric: tabular-nums }
+#combo i { display: inline-block; width: .52em; height: .52em; background: #60718a; transform: rotate(45deg); margin: 0 .13em .1em }
+#combo .lit { background: var(--aqua); box-shadow: 0 0 7px var(--aqua) }
+#actions > #flight { border-color: transparent; padding-bottom: .57em }
+#flight strong { display: inline-block; color: var(--aqua); min-width: 2.6em; text-align: right; font-variant-numeric: tabular-nums }
+#flight progress { position: absolute; left: 0; bottom: -3px; height: 4px; margin: 0 }
+#flight.low { --aqua: var(--amber) }
+#hints { position: absolute; bottom: var(--pad); left: var(--pad); font-size: .88em }
+#hints kbd:not(:first-child) { margin-left: 1.2em }
+#target, #interaction, #toast, #enemy { position: absolute; transform: translate(-50%,-50%); text-align: center; white-space: nowrap }
+#target { text-shadow: 0 2px 5px #0e1b36; font-size: .92em; display: grid; justify-items: center; gap: .5em }
+#target span { background: #101c39e0; padding: .44em .76em; border-radius: 2px; border-top: 2px solid var(--marker) }
+#target b { width: 1.35em; height: 1.35em; border: .26em solid var(--marker); transform: rotate(45deg); background: var(--navy); box-shadow: 0 1px 7px #1724427d }
+#interaction { top: 75%; left: 50%; font-size: 1.04em; box-shadow: inset 0 -3px var(--amber) }
+#interaction kbd { background: var(--amber) }
+#toast { left: 50%; top: 18%; width: max-content; max-width: 75vw; white-space: normal; background: #122843ea; color: var(--aqua); padding: .87em 1.5em; font-size: 1.1em }
+@media(min-width: 961px) {
+  #hud[data-zone="arena"] #toast { top: 8%; max-width: 48vw }
+}
+#enemy { width: 9em; font-size: .85em; text-shadow: 0 1px 4px #16102d; background: #101c39df; padding: .45em .58em; border-radius: 3px }
+#life { position: absolute; bottom: calc(var(--pad) + 3.8em); left: var(--pad); width: 17em; padding: 1em }
+#life div { display: flex; justify-content: space-between; margin-bottom: .36em }
+#life strong { font-size: 1.4em }
+#danger { background: #cb234e; padding: .18em .42em }
+progress { width: 100%; height: .73em; display: block; border: 0; background: #25334d; accent-color: var(--aqua); margin-top: .4em }
+progress::-webkit-progress-bar { background: #43516c }
+progress::-webkit-progress-value { background: var(--aqua) }
+#enemy progress::-webkit-progress-value { background: #ff955f }
+#overlay { display: grid; place-items: center; padding: 3vh 3vw; background: #071329aa; backdrop-filter: blur(7px); z-index: 3 }
+#panel {
+  background: linear-gradient(125deg,#183151fb,#101c34fb); width: min(92vw, 580px); padding: clamp(24px,3.3vw,48px);
+  border-top: 4px solid var(--aqua); max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 120px #020a22a1;
+}
+#panel h2 { font: italic 950 clamp(30px,3.45vw,60px)/1 "Arial Black",system-ui,sans-serif; letter-spacing: -.045em; margin: .28em 0 .37em; text-transform: uppercase }
+#panel p { font-size: clamp(15px,1.16vw,20px); line-height: 1.55; color: #e1e9f6; text-wrap: pretty }
+#panel .buttons { margin-top: 1.65em }
+#panel button { font-size: clamp(12px, .98vw, 16px); min-height: clamp(40px,3.65vw,56px) }
+#panel .text { background: transparent; font-size: 12px; padding: 0 4px; text-decoration: underline; color: #bdd3e8 }
+#panel .text:hover, #panel .text:focus-visible { color: var(--amber) }
+#panel.guide { width: min(92vw, 740px) }
+.guide dl { display: grid; grid-template-columns: auto 1fr; gap: .57em 1.4em; font-size: clamp(13px,1.05vw,17px); align-items: center; margin: 1.4em 0 }
+.guide dt, .guide dd { margin: 0 }
+.guide small { display: block; color: #b9c7d9; line-height: 1.5; font-size: .79rem; margin-top: 1.4em }
+#panel.map { width: min(94vw, 1120px); padding: clamp(16px,2.25vw,32px) }
+.map-grid { display: grid; gap: 1.3em; grid-template-columns: minmax(0,1fr) minmax(240px,29%); align-items: center }
+#district { width: 100%; max-height: 57vh; object-fit: contain }
+.destinations { display: grid; gap: .45em }
+.destinations div { margin-bottom: .38em }
+#panel .destinations button { display: flex; justify-content: space-between; align-items: center; padding: .82em; text-align: left; font-size: clamp(11px,.9vw,15px); min-height: 34px; border-left: 3px solid var(--accent); clip-path: none }
+.destinations span { font-size: 85%; color: var(--accent) }
+.destinations button:is(:hover,:focus-visible) span { color: var(--navy) }
+#notice { position: fixed; bottom: 2%; width: 100%; z-index: 10; padding: .5em; text-align: center; color: var(--amber); background: #111e36e0 }
+@media(max-width: 960px) {
+  #hints { display: none }
+  #toast { top: 25%; max-width: 55vw }
+}
+@media(max-aspect-ratio: 6/5) {
+  #title { background: linear-gradient(0deg, #06152ae8 0, #08162bb8 40%, transparent 70%,#17203866) }
+  .intro { width: 80%; top: auto; bottom: 12%; transform: none }
+  .intro p { max-width: 95%; margin: 2vh 0 3vh }
+  .locale { max-width: 58%; font-size: 10px }
+  #utilities { top: 4vh }
+  #utilities #lighting { padding-inline: .68em }
+  #lighting kbd, #fullscreen { display: none !important }
+  #hud { font-size: 11px }
+  #hints { display: none }
+  #life { bottom: 6em }
+  .map-grid { grid-template-columns: 1fr }
+  #district { max-height: 37vh }
+  .destinations { grid-template-columns: 1fr 1fr }
+  .destinations div { grid-column: 1 / -1 }
+}
+@media(max-width: 610px) {
+  .locale {
+    display: grid; grid-template-columns: auto auto; row-gap: .25em; align-content: center;
+    top: 4vh; min-height: 42px; font-size: clamp(8px, 2.4vw, 10px); white-space: nowrap;
+  }
+  .locale svg { grid-row: 1 / 3 }
+  .locale i { display: none }
+  .locale span:last-child { font-size: .9em; color: #deedf5 }
+  .intro { width: calc(100% - 2 * var(--edge)) }
+  .intro .buttons { display: grid; grid-template-columns: 1fr 1fr; max-width: 366px }
+  #play { grid-column: 1 / -1 }
+  #tour { top: 4vh }
+  #tour > button { padding-inline: .9em }
+  #hud { --pad: 11px; font-size: clamp(10px,2.75vw,11px) }
+  .location { padding-right: 1.9em; max-width: calc(100% - 139px) }
+  #radar { width: 101px }
+  #toast { top: 26%; max-width: 90vw }
+  #actions > span { padding-inline: .56em }
+  #hud[data-zone="arena"] #actions { display: grid; grid-template-columns: repeat(3,auto); row-gap: 1.9em }
+  #life { bottom: calc(var(--pad) + 9.7em) }
+  .guide dl { grid-template-columns: 1fr; gap: .5em }
+  .guide dd { margin-bottom: .7em }
+  .destinations { grid-template-columns: 1fr }
+}
+@media(max-height: 530px) {
+  .locale, .title-bottom, #hints { display: none }
+  .intro p { margin: 14px 0 }
+  #utilities { top: 12px; right: 12px }
+}

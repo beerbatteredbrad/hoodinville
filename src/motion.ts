@@ -1,0 +1,147 @@
+import { PerspectiveCamera, Vector3, MathUtils } from 'three'
+import { arenaRadius } from './battle.ts'
+import { clamp, type Point, type Space } from './map.ts'
+
+export const dashCooldown = 1.45
+export const flightDuration = 25
+
+export class Runner {
+  readonly pos = new Vector3()
+  readonly velocity = new Vector3()
+  yaw = 0
+  face = 0
+  pitch = -.13
+  dash = 0
+  cooldown = 0
+  flying = false
+  gliding = false
+  flightLeft = flightDuration
+  private endless = false
+  private jumps = 0
+  grounded = true
+
+  get speed() { return Math.hypot(this.velocity.x, this.velocity.z) }
+  get wingsReady() { return this.flightLeft >= 2 }
+  get wingsOpen() { return this.flying || this.gliding }
+
+  moveTo(p: Point, yaw: number, space: Space) {
+    this.pos.set(p.x, space.floor(p.x, p.z), p.z)
+    this.velocity.set(0, 0, 0)
+    this.yaw = this.face = yaw
+    this.pitch = -.13
+    this.flying = this.gliding = this.endless = false
+    this.flightLeft = flightDuration
+    this.grounded = true
+    this.dash = this.cooldown = this.jumps = 0
+  }
+
+  jump() {
+    if (this.wingsOpen || this.jumps >= 2 || this.dash > 0) return false
+    this.jumps++
+    this.grounded = false
+    this.velocity.y = this.jumps === 1 ? 8.7 : 8.1
+    return true
+  }
+
+  toggleFlight(endless: boolean) {
+    if (this.flying) {
+      this.flying = false
+      this.gliding = true
+      this.velocity.y = Math.min(0, this.velocity.y)
+    } else {
+      if (!endless && !this.wingsReady) return false
+      this.endless = endless
+      this.flying = true
+      this.gliding = false
+      this.grounded = false
+      this.dash = 0
+      this.velocity.y = 24
+    }
+    return true
+  }
+
+  private input(keys: Set<string>) {
+    const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'))
+    const r = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw)
+    return new Vector3(s * f + c * r, 0, s * r - c * f).normalize()
+  }
+
+  burst(keys: Set<string>) {
+    if (this.cooldown > 0) return false
+    this.dash = .205
+    this.cooldown = dashCooldown
+    const dir = this.input(keys)
+    if (!dir.lengthSq()) dir.set(Math.sin(this.yaw), 0, -Math.cos(this.yaw))
+    this.velocity.copy(dir).multiplyScalar(30)
+    return true
+  }
+
+  step(dt: number, keys: Set<string>, space: Space, inArena: boolean) {
+    if (this.flying && !this.endless) {
+      this.flightLeft = Math.max(0, this.flightLeft - dt)
+      if (!this.flightLeft) this.toggleFlight(false)
+    } else if (this.grounded && !this.wingsOpen && this.flightLeft < flightDuration) {
+      this.flightLeft = Math.min(flightDuration, this.flightLeft + dt * 5)
+    }
+    this.yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * dt * 2.37
+    this.pitch = clamp(this.pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * dt * 1.4, -.85, .68)
+    this.dash = Math.max(0, this.dash - dt)
+    this.cooldown = Math.max(0, this.cooldown - dt)
+    const v = this.velocity
+    if (!this.dash) {
+      const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight')
+      const speed = this.flying ? (sprint ? 24 : 15) : sprint ? 12.4 : 6.7
+      const dir = this.input(keys).multiplyScalar(speed)
+      v.x = MathUtils.damp(v.x, dir.x, 18, dt)
+      v.z = MathUtils.damp(v.z, dir.z, 18, dt)
+      if (this.flying) {
+        const climb = Number(keys.has('Space')) - Number(keys.has('KeyC'))
+        v.y = MathUtils.damp(v.y, 12 * climb, 6, dt)
+      } else if (this.gliding) v.y = MathUtils.damp(v.y, -11, 5, dt)
+      else v.y -= 23 * dt
+    }
+    const angle = inArena ? this.yaw : this.speed > .25 ? Math.atan2(v.x, -v.z) : this.face
+    const delta = angle - this.face
+    this.face += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 19))
+    const p = this.pos
+    const steps = Math.max(1, Math.ceil(this.speed * dt / .29))
+    for (let i = 0; i < steps; i++) {
+      // Follow a steep concrete bank, but fall normally when stepping off a roof or ledge.
+      const followSlope = this.grounded && p.y === space.floor(p.x, p.z)
+      p.x += v.x * dt / steps
+      p.z += v.z * dt / steps
+      if (inArena) {
+        const r = Math.hypot(p.x, p.z)
+        if (r > arenaRadius) { p.x *= arenaRadius / r; p.z *= arenaRadius / r }
+      }
+      const { floor, ceiling } = space.resolve(p)
+      p.y += v.y * dt / steps
+      const limit = this.flying ? Math.min(73, ceiling) : ceiling
+      if (p.y > limit) { p.y = limit; v.y = 0 }
+      if (v.y <= 0 && (followSlope || p.y <= floor + (this.grounded ? .26 : 0))) {
+        p.y = floor
+        this.flying = this.gliding = false
+        this.grounded = true
+        this.jumps = v.y = 0
+      } else {
+        p.y = Math.max(floor, p.y)
+        this.grounded = false
+      }
+    }
+  }
+
+  camera(camera: PerspectiveCamera, space: Space, zone: 'street' | 'room' | 'arena') {
+    const anchor = this.pos.clone()
+    const street = zone === 'street', fighting = zone === 'arena'
+    anchor.y += this.wingsOpen ? 2.07 : street ? 1.76 : 1.49
+    const c = Math.cos(this.yaw), s = Math.sin(this.yaw)
+    const reach = this.wingsOpen ? 6.75 : fighting ? 5.88 : street ? 4.8 : 4.06
+    const shoulder = fighting ? .46 : .61
+    const back = reach * Math.cos(this.pitch)
+    camera.position.set(c * shoulder - s * back, -Math.sin(this.pitch) * reach, s * shoulder + c * back).add(anchor)
+    space.camera(anchor, camera.position)
+    camera.rotation.set(this.pitch, -this.yaw, 0, 'YXZ')
+    return camera.position.distanceTo(anchor)
+  }
+}
