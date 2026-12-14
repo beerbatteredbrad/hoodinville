@@ -59,9 +59,9 @@
       <div class="title-bottom"><span id="save-state">Solo &nbsp; / &nbsp; Progress saved on this device</span></div>
     </main>
     <div id="tour" hidden>
-      <button class="quiet" data-action="back">Esc &nbsp; / &nbsp; Back</button>
+      <button class="quiet" data-action="back"><span class="keys-only">Esc &nbsp; / &nbsp; </span>Back</button>
       <nav aria-label="Scenic tour">
-        <span>Drag to orbit &nbsp; &middot; &nbsp; Scroll to zoom</span>
+        <span>Drag to orbit &nbsp; &middot; &nbsp; <span class="keys-only">Scroll</span><span class="touch-only">Pinch</span> to zoom</span>
         <button data-action="previous" aria-label="Previous view">&#8249;</button>
         <strong id="shot" aria-live="polite"></strong>
         <button data-action="next" aria-label="Next view">&#8250;</button>
@@ -89,19 +89,49 @@
       </section>
       <div id="scanner">
         <canvas id="radar" width="360" height="360"></canvas>
-        <span id="map-hint"><kbd>M</kbd> Travel map</span>
+        <button id="map-hint" data-key="KeyM"><kbd>M</kbd> Travel map</button>
       </div>
+      <button id="pause" class="touch-only" data-key="Escape" aria-label="Pause">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>
+      </button>
       <div id="target" hidden><span></span><b></b></div>
       <div id="enemy" hidden><div></div><progress max="1"></progress></div>
-      <div id="interaction" hidden></div>
+      <button id="interaction" data-key="KeyE" hidden></button>
       <div id="toast" role="status" hidden></div>
       <div id="life" hidden><div class="eyebrow">Shield <span id="danger" hidden>Dodge!</span><strong id="hp"></strong></div><progress max="100"></progress></div>
+      <div id="stick" class="touch-only" role="group" aria-label="Drag to move">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <path fill="currentColor" d="M50 5l6 7H44zM50 95l6-7H44zM5 50l7-6v12zM95 50l-7-6v12z"/>
+        </svg>
+        <i id="thumb"></i>
+      </div>
       <div id="actions">
-        <span id="dash"></span>
-        <span id="jump"><kbd>Space</kbd> Jump &times;2</span>
-        <span id="flight"><kbd>R</kbd> <b></b> <strong></strong><progress max="1" aria-label="Flight charge"></progress></span>
-        <span id="combo"><kbd>F</kbd> Combo <i></i><i></i><i></i></span>
-        <span id="gauntlet"></span><span id="vortex"></span><span id="nova"></span>
+        <button id="dash" data-key="KeyQ">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg>
+          <kbd>Q</kbd> Dash<small></small>
+        </button>
+        <button id="jump" data-key="Space">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7M5 20l7-7 7 7"/></svg>
+          <kbd>Space</kbd> <span id="jump-label">Jump &times;2</span>
+        </button>
+        <button id="descend" class="touch-only" data-key="KeyC" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 4 7 7 7-7M5 12l7 7 7-7"/></svg>
+          Down
+        </button>
+        <button id="flight" data-key="KeyR"><kbd>R</kbd> <b></b> <strong></strong><progress max="1" aria-label="Flight charge"></progress></button>
+        <button id="combo" data-key="KeyF"><kbd>F</kbd> Combo <span><i></i><i></i><i></i></span></button>
+        <button id="gauntlet" data-key="KeyG">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>
+          <kbd>G</kbd> Gauntlet<small></small>
+        </button>
+        <button id="vortex" data-key="KeyE">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 17A9 9 0 1 0 4 9a7 7 0 1 0 13 3 4 4 0 1 0-7 2"/></svg>
+          <kbd>E</kbd> Vortex<small></small>
+        </button>
+        <button id="nova" data-key="KeyR">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+          <kbd>R</kbd> Nova<small></small>
+        </button>
       </div>
       <div id="hints"></div>
     </div>

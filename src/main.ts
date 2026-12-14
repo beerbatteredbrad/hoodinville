@@ -4,7 +4,7 @@ import { contactShadow, halfPi, mint } from './art.ts'
 import { arenaStart, Battle } from './battle.ts'
 import type { Zone } from './charts.ts'
 import { Hero } from './hero.ts'
-import { action, closest, el, show, toast, updateHud, type Screen } from './hud.ts'
+import { action, closest, el, show, toast, touchMode, updateHud, type Screen } from './hud.ts'
 import { interior } from './interiors.ts'
 import { Lens } from './lens.ts'
 import { bearing, bounds, clamp, ground, rotary, sites, spots, start, type Spot } from './map.ts'
@@ -12,6 +12,7 @@ import { flightDuration, Runner } from './motion.ts'
 import { complete, fresh, load, store } from './progress.ts'
 import { Sky } from './sky.ts'
 import { Sound } from './sound.ts'
+import { bindTouch } from './touch.ts'
 import { neighborhood } from './town.ts'
 import { Viewfinder } from './views.ts'
 
@@ -53,6 +54,9 @@ let elapsed = 0
 let last = performance.now()
 let boundaryTime = 0
 let noticeTimeout = 0
+const touch = bindTouch(() => screen, press, look, viewfinder)
+const input = { stick: touch.stick, has: (code: string) => keys.has(code) || touch.held.has(code) }
+el('fullscreen').hidden = !document.fullscreenEnabled
 
 function message(value: string) {
   const notice = el('notice')
@@ -89,12 +93,13 @@ function resize() {
 
 function releaseKeys() {
   keys.clear()
+  touch.reset()
   dragging = false
   if (zone.kind === 'arena') zone.fight.release()
 }
 
 function lockHelp() {
-  if (screen === 'play') toast('Drag to look or use the arrow keys', 3)
+  if (screen === 'play' && !touchMode()) toast('Drag to look or use the arrow keys', 3)
 }
 
 function display(next: Screen) {
@@ -104,8 +109,8 @@ function display(next: Screen) {
   show(screen, zone, player, save)
   if (next === 'scenic') el('shot').textContent = viewfinder.select(-viewfinder.index)
   if (screen === 'play') {
-    canvas.focus()
-    if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+    canvas.focus({ preventScroll: true })
+    if (!touchMode() && document.pointerLockElement !== canvas && canvas.requestPointerLock) {
       const request = canvas.requestPointerLock()
       request?.catch(lockHelp)
     }
@@ -159,7 +164,7 @@ function fight(stage: number) {
   switchZone({ kind: 'arena', fight: new Battle(stage) })
   player.moveTo(arenaStart, 0, space)
   player.pitch = -.39
-  toast('Hold click or F for a combo  /  Dodge pink circles', 2.8)
+  toast(touchMode() ? 'Hold Combo  /  Dodge pink circles' : 'Hold click or F for a combo  /  Dodge pink circles', 2.8)
 }
 
 function interact() {
@@ -196,7 +201,7 @@ function flight() {
   }
   if (player.flying) {
     player.pitch = Math.min(player.pitch, -.32)
-    toast('Space to rise  /  C to descend  /  R to land', 3.5)
+    toast(touchMode() ? 'Hold Rise or Down  /  Tap Land to glide' : 'Space to rise  /  C to descend  /  R to land', 3.5)
   } else toast('Gliding down', 1.2)
   particles.add(player.pos, mint, 25)
   sound.dash()
@@ -230,7 +235,8 @@ function onButton(button: HTMLButtonElement) {
   } else if (option === 'play' || option === 'start') {
     street()
     display('play')
-    toast(complete(save) ? 'Unlimited wings  /  R to fly' : `R to fly for ${flightDuration}s  /  Land to recharge`, 3.5)
+    toast(touchMode() ? 'Left stick to move  /  Swipe to look' :
+      complete(save) ? 'Unlimited wings  /  R to fly' : `R to fly for ${flightDuration}s  /  Land to recharge`, 3.5)
   } else if (option === 'park') {
     switchZone({ kind: 'street' })
     player.moveTo(rotary.arrival, bearing(rotary.arrival, rotary), space)
@@ -262,38 +268,37 @@ function onButton(button: HTMLButtonElement) {
   else if (option === 'guide' || option === 'map' || option === 'reset') display(option)
 }
 
+function eventButton(event: MouseEvent) {
+  return event.target instanceof Element ? event.target.closest('button') : null
+}
+
+// A HUD press can open a menu under the finger before the browser dispatches click.
+let pressedButton: HTMLButtonElement | null = null
+document.addEventListener('pointerdown', event => {
+  if (event.isPrimary) pressedButton = eventButton(event)
+})
 document.addEventListener('click', event => {
-  const button = event.target instanceof Element ? event.target.closest('button') : null
-  if (button) onButton(button)
+  const button = eventButton(event)
+  if (touchMode() && event.detail && button !== pressedButton) return
+  if (button?.dataset.action) onButton(button)
+  else if (button?.dataset.key && event.detail === 0 && screen === 'play') press(button.dataset.key)
 })
 
-window.addEventListener('keydown', event => {
-  const code = event.code
-  if (event.altKey || event.metaKey || event.ctrlKey) return
-  if (!event.repeat && code === 'Escape') { back(); return }
-  if (!event.repeat && code === 'KeyN' && (screen === 'play' || screen === 'title' || screen === 'scenic')) {
+function press(code: string) {
+  if (code === 'Escape') { back(); return }
+  if (code === 'KeyN' && (screen === 'play' || screen === 'title' || screen === 'scenic')) {
     lighting()
     return
   }
   if (screen === 'scenic' && (code === 'ArrowLeft' || code === 'ArrowRight')) {
-    if (!event.repeat) el('shot').textContent = viewfinder.select(code === 'ArrowLeft' ? -1 : 1)
+    el('shot').textContent = viewfinder.select(code === 'ArrowLeft' ? -1 : 1)
     return
   }
-  if (!event.repeat && code === 'KeyM' && zone.kind === 'street' && (screen === 'play' || screen === 'map')) {
+  if (code === 'KeyM' && zone.kind === 'street' && (screen === 'play' || screen === 'map')) {
     display(screen === 'map' ? 'play' : 'map')
     return
   }
-  if (screen !== 'play') {
-    if (code === 'Enter' && !event.repeat && !(event.target instanceof HTMLButtonElement)) {
-      event.preventDefault()
-      const button = screen === 'title' ? el('play') : el('panel').querySelector('button.primary')
-      if (button instanceof HTMLButtonElement) onButton(button)
-    }
-    return
-  }
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(code)) event.preventDefault()
-  if (event.repeat) return
-  keys.add(code)
+  if (screen !== 'play') return
   if (zone.kind === 'arena') {
     if (code === 'KeyF') zone.fight.request('combo')
     if (code === 'KeyG') zone.fight.request('gauntlet')
@@ -302,19 +307,42 @@ window.addEventListener('keydown', event => {
   } else if (code === 'KeyE') interact()
   else if (code === 'KeyR' && zone.kind === 'street') flight()
   if (code === 'Space' && player.jump()) sound.jump()
-  if (code === 'KeyQ' && player.burst(keys)) {
+  if (code === 'KeyQ' && player.burst(input)) {
     particles.add(player.pos, mint, 20)
     sound.dash()
   }
+}
+
+window.addEventListener('keydown', event => {
+  const code = event.code
+  if (event.altKey || event.metaKey || event.ctrlKey) return
+  if (screen === 'play' && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(code)) {
+    event.preventDefault()
+  }
+  if (event.repeat) return
+  if (screen === 'play') keys.add(code)
+  else if (code === 'Enter' && !(event.target instanceof HTMLButtonElement)) {
+    event.preventDefault()
+    const button = screen === 'title' ? el('play') : el('panel').querySelector('button.primary')
+    if (button instanceof HTMLButtonElement) onButton(button)
+    return
+  }
+  press(code)
 })
 window.addEventListener('keyup', e => keys.delete(e.code))
-window.addEventListener('blur', () => { if (screen === 'play') display('pause') })
+function pause() {
+  if (screen === 'play') display('pause')
+  else releaseKeys()
+}
+window.addEventListener('blur', pause)
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause() })
 window.addEventListener('resize', resize)
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement === canvas) {
-    if (screen === 'play') captured = true
+    if (screen === 'play' && !touchMode()) captured = true
     else document.exitPointerLock()
-  } else if (captured && screen === 'play') display('pause')
+  } else if (captured && screen === 'play' && !touchMode()) display('pause')
+  else captured = false
 })
 document.addEventListener('pointerlockerror', lockHelp)
 canvas.addEventListener('contextmenu', e => e.preventDefault())
@@ -336,17 +364,21 @@ window.addEventListener('mouseup', e => {
   dragging = false
   if (e.button === 0) keys.delete('Mouse0')
 })
+function look(dx: number, dy: number) {
+  const touch = touchMode()
+  player.yaw += dx * (touch ? .008 : .00242)
+  player.pitch = clamp(player.pitch - dy * (touch ? .006 : .00213), -.85, .68)
+}
 window.addEventListener('mousemove', e => {
   if (screen === 'scenic' && dragging) { viewfinder.rotate(e.movementX, e.movementY); return }
   if (screen !== 'play' || (!dragging && document.pointerLockElement !== canvas)) return
-  player.yaw += e.movementX * .00242
-  player.pitch = clamp(player.pitch - e.movementY * .00213, -.85, .68)
+  look(e.movementX, e.movementY)
 })
 
 function combat(dt: number, battle: Battle) {
   const hp = battle.shield
   const wave = battle.wave
-  const impact = battle.step(dt, player.pos, player.yaw, player.dash > 0, keys.has('Mouse0') || keys.has('KeyF'))
+  const impact = battle.step(dt, player.pos, player.yaw, player.dash > 0, input.has('Mouse0') || input.has('KeyF'))
   if (battle.wave !== wave) {
     sound.click()
     toast(battle.wave === 3 ? 'Storm King incoming' : `Wave ${battle.wave} incoming`, 1.2)
@@ -379,7 +411,7 @@ function combat(dt: number, battle: Battle) {
 function play(dt: number) {
   const battle = zone.kind === 'arena' ? zone.fight : undefined
   const wasFlying = player.flying, wingsOpen = player.wingsOpen
-  player.step(dt, keys, space, !!battle)
+  player.step(dt, input, space, !!battle)
   if (battle) combat(dt, battle)
   if (wingsOpen && !player.wingsOpen) {
     particles.add(player.pos, mint, 16, 2)
@@ -410,7 +442,7 @@ function play(dt: number) {
   if (zone.kind === 'street') {
     const { x, z } = player.pos
     if (elapsed > boundaryTime && Math.min(x - bounds.west, bounds.east - x, z - bounds.north, bounds.south - z) < 2) {
-      toast('Edge of the ridge  /  M for travel map')
+      toast(touchMode() ? 'Edge of the ridge  /  Tap the map' : 'Edge of the ridge  /  M for travel map')
       boundaryTime = elapsed + 5
     }
   }

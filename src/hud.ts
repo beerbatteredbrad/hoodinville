@@ -7,6 +7,7 @@ import { collected, complete, count, type Progress } from './progress.ts'
 
 export type Screen = 'title' | 'scenic' | 'play' | 'pause' | 'guide' | 'map' | 'win' | 'loss' | 'finale' | 'reset'
 export const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
+export const touchMode = () => document.documentElement.classList.contains('touch')
 const radar = el<HTMLCanvasElement>('radar')
 const panel = el('panel')
 const target = el('target')
@@ -39,7 +40,15 @@ function page(kicker: string, title: string, body: string, buttons: string) {
 
 const guide = `
   <p>Fly the one-mile loop, drop into Rotary Skate Park or visit Woodinville High. Rescue a duck in each of the three buildings and restore the three sky gates for unlimited flight.</p>
-  <dl>
+  <dl class="touch-only">
+    <dt>Move</dt><dd>Drag the left stick. Push it to the edge to sprint or boost in flight.</dd>
+    <dt>Look</dt><dd>Swipe the scene with your other thumb. Turn your phone sideways for a wider view.</dd>
+    <dt>Jump &middot; Dash</dt><dd>Tap Jump twice to double jump. Dash in the direction you steer.</dd>
+    <dt>Fly &middot; Land</dt><dd>Hold Rise or Down to change altitude. Fly for ${flightDuration} seconds, then land to recharge.</dd>
+    <dt>Interact</dt><dd>Tap the gold prompt to enter, leave or rescue a duck.</dd>
+    <dt>Map &middot; Pause</dt><dd>Tap the minimap to travel. Pause to change lighting or leave an arena.</dd>
+  </dl>
+  <dl class="keys-only">
     <dt><kbd>W A S D</kbd> <kbd>Shift</kbd></dt><dd>Move &middot; Hold Shift to sprint</dd>
     <dt><kbd>Mouse</kbd> <kbd>Arrows</kbd></dt><dd>Look around. Drag if the mouse is free.</dd>
     <dt><kbd>Space</kbd> <kbd>Q</kbd></dt><dd>Double jump &middot; Dash</dd>
@@ -51,10 +60,10 @@ const guide = `
   </dl>
   <div class="eyebrow cyan">Sky arenas only</div>
   <dl>
-    <dt><kbd>Click</kbd> <kbd>F</kbd></dt><dd>Face a nearby drone. Tap or hold for a three-hit combo.</dd>
-    <dt><kbd>Right click</kbd> <kbd>G</kbd></dt><dd>Spin the Star Gauntlet to sweep a circle around you.</dd>
-    <dt><kbd>E</kbd></dt><dd>Vortex pulls drones together and holds them in reach.</dd>
-    <dt><kbd>R</kbd></dt><dd>Nova hits nearby drones and clears all pink circles. Otherwise, jump or dash out before they fill.</dd>
+    <dt><span class="touch-only">Combo</span><kbd>Click</kbd> <kbd>F</kbd></dt><dd>Face a nearby drone. Tap or hold for a three-hit combo.</dd>
+    <dt><span class="touch-only">Gauntlet</span><kbd>Right click</kbd> <kbd>G</kbd></dt><dd>Spin the Star Gauntlet to sweep a circle around you.</dd>
+    <dt><span class="touch-only">Vortex</span><kbd>E</kbd></dt><dd>Vortex pulls drones together and holds them in reach.</dd>
+    <dt><span class="touch-only">Nova</span><kbd>R</kbd></dt><dd>Nova hits nearby drones and clears all pink circles. Otherwise, jump or dash out before they fill.</dd>
   </dl>
   <small>Streets and trees adapted from King County GIS and the 2021 canopy survey (King County, Washington DNR, USGS, Ecopia and USDA). County information is provided as is and may not be sold without written permission. Terrain and roof estimates: USGS 3DEP. Aerial reference: USDA NAIP / USGS The National Map. Building masses adapted from <a href="https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/USA_Structures_View/FeatureServer/0" target="_blank" rel="noopener noreferrer">USA Structures</a>, Oak Ridge National Laboratory and FEMA Geospatial Response Office (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>). Skies and surface scans: Poly Haven, CC0. Rotary Skate Park, the school exterior and neighborhood are artistic interpretations of public surveys and exterior references. The interiors, shops, trail and sky arenas are fictional. Not for navigation.</small>`
 
@@ -67,7 +76,7 @@ export function show(screen: Screen, zone: Zone, player: Runner, save: Progress)
   el('hud').hidden = !playing
   el('overlay').hidden = playing || title || scenic
   el('utilities').hidden = !title && !scenic && screen !== 'pause'
-  el('lighting').hidden = !title && !scenic
+  el('lighting').hidden = !title && !scenic && !(touchMode() && screen === 'pause' && zone.kind === 'street')
   el('impact').style.opacity = '0'
   el('audio').classList.toggle('muted', save.muted)
   el('audio').setAttribute('aria-pressed', String(!save.muted))
@@ -83,7 +92,8 @@ export function show(screen: Screen, zone: Zone, player: Runner, save: Progress)
     button('confirm', 'Reset progress', 'primary') + button('back', 'Keep playing'))
   if (screen === 'pause') {
     const extra = zone.kind === 'street' ? button('map', 'Travel map') : button('leave', 'Back to street')
-    page('HoodinVille', 'Paused', '<p>Press Esc to resume, or open the field guide for controls.</p>',
+    page('HoodinVille', 'Paused', touchMode() ? '<p>Tap Resume to play or open the field guide for touch controls.</p>' :
+      '<p>Press Esc to resume, or open the field guide for controls.</p>',
       button('resume', 'Resume', 'primary') + extra + button('guide', 'Field guide') +
       button('home', 'Title screen') + button('reset', 'Start over', 'text'))
   }
@@ -107,11 +117,14 @@ export function show(screen: Screen, zone: Zone, player: Runner, save: Progress)
         save.cleared === 7 ? 'The aurora is back. Rescue the remaining ducks for unlimited flight.' :
         'The drones have scattered. Look for another gate or take a detour inside a building.'}</p>`,
       button('leave', 'Back to street', 'primary') + button('retry', 'Replay'))
-    if (screen === 'loss') page(name, 'Recharge', '<p>Dash out of pink circles with Q or clear them with Nova (R). Try Vortex (E) followed by the Star Gauntlet (G).</p>',
+    if (screen === 'loss') page(name, 'Recharge', touchMode() ?
+      '<p>Dash out of pink circles or clear them with Nova. Try Vortex followed by the Star Gauntlet.</p>' :
+      '<p>Dash out of pink circles with Q or clear them with Nova (R). Try Vortex (E) followed by the Star Gauntlet (G).</p>',
       button('retry', 'Try again', 'primary') + button('leave', 'Back to street'))
   }
   if (screen === 'finale') page('All 3 gates &nbsp; / &nbsp; All 3 ducks', 'Unlimited flight',
-    '<p>The aurora is shining and your duck squad is home. Your wings never run out now. Press R to fly or land, Space to rise and C to descend.</p>',
+    `<p>The aurora is shining and your duck squad is home. Your wings never run out now. ${touchMode() ?
+      'Tap Fly or Land. Hold Rise or Down to change altitude.' : 'Press R to fly or land, Space to rise and C to descend.'}</p>`,
     button('fly', 'Take flight', 'primary'))
 }
 
@@ -149,15 +162,15 @@ function pointer(player: Runner, camera: PerspectiveCamera, point: Vector3, labe
   const off = Math.cos(a) < 0 || Math.abs(p.x) > .78
   target.hidden = false
   target.style.setProperty('--marker', color)
-  target.style.left = `${off ? (a < 0 ? 10 : 90) : 50 + clamp(p.x, -.8, .8) * 50}%`
+  target.style.setProperty('--aim-x', `${off ? (a < 0 ? 10 : 90) : 50 + clamp(p.x, -.8, .8) * 50}vw`)
   target.style.top = `${off ? 50 : 50 - clamp(p.y, -.46, .4) * 50}%`
   text(target.querySelector('span')!, `${off && a < 0 ? '\u2190 ' : ''}${label}  ${Math.round(dist)} m${off && a >= 0 ? ' \u2192' : ''}`)
 }
 
-function skill(id: string, key: string, label: string, seconds: number) {
+function skill(id: string, seconds: number) {
   const node = el(id)
   node.classList.toggle('spent', seconds > 0)
-  html(node, `<kbd>${key}</kbd> ${label}${seconds > 0 ? `<small>${(Math.ceil(seconds * 10) / 10).toFixed(1)}s</small>` : ''}`)
+  text(node.querySelector('small')!, seconds > 0 ? `${(Math.ceil(seconds * 10) / 10).toFixed(1)}s` : '')
 }
 
 export function updateHud(dt: number, time: number, player: Runner, zone: Zone, save: Progress, camera: PerspectiveCamera) {
@@ -183,14 +196,17 @@ export function updateHud(dt: number, time: number, player: Runner, zone: Zone, 
   life.hidden = !fight
   enemy.hidden = true
   el('impact').style.opacity = fight ? String(fight.damage * 2) : '0'
-  skill('dash', 'Q', 'Dash', player.cooldown)
-  el('jump').hidden = !!fight || player.wingsOpen
+  skill('dash', player.cooldown)
+  const touch = touchMode()
+  el('jump').hidden = touch ? player.gliding : !!fight || player.wingsOpen
+  text(el('jump-label'), touch ? player.flying ? 'Rise' : 'Jump' : 'Jump \u00d72')
+  el('descend').hidden = !player.flying
   wings.hidden = zone.kind !== 'street'
 
   if (fight) {
-    skill('gauntlet', 'G', 'Gauntlet', fight.cooldown.gauntlet)
-    skill('vortex', 'E', 'Vortex', fight.cooldown.vortex)
-    skill('nova', 'R', 'Nova', fight.cooldown.nova)
+    skill('gauntlet', fight.cooldown.gauntlet)
+    skill('vortex', fight.cooldown.vortex)
+    skill('nova', fight.cooldown.nova)
     beats.forEach((beat, i) => beat.classList.toggle('lit', i < fight.combo))
     el('danger').hidden = !fight.runes.some(r => inRune(r, pos))
     text(el('place'), sites[fight.stage].rift)

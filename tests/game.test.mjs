@@ -30,6 +30,44 @@ test('a straight sprint from spawn reaches the first gate without dropping throu
   assert.ok(distance(player.pos, sites[0].gate) < 4)
 })
 
+test('the stick steers relative to the camera, varies speed and keeps dashes at full strength', () => {
+  const player = new Runner(), space = new Space(bounds)
+  player.moveTo({ x: 0, z: 0 }, Math.PI / 2, space)
+  const stick = { forward: .4, right: .3 }
+  const input = { stick, has: () => false }
+  for (let i = 0; i < 20; i++) player.step(.05, input, space, false)
+  assert.ok(player.pos.x > 0 && Math.abs(player.pos.z / player.pos.x - .75) < .001)
+  const walking = player.speed
+  stick.forward = .8
+  stick.right = .6
+  for (let i = 0; i < 20; i++) player.step(.05, input, space, false)
+  assert.ok(Math.abs(player.speed - 2 * walking) < .01)
+  stick.forward = 0
+  stick.right = -.2
+  assert.ok(player.burst(input))
+  assert.ok(player.velocity.z < -29)
+  stick.right = 0
+  for (let i = 0; i < 20; i++) player.step(.05, input, space, false)
+  assert.ok(player.speed < .01)
+})
+
+test('flight accepts a held altitude control while steering, then releases both', () => {
+  const player = new Runner(), space = new Space(bounds)
+  player.moveTo({ x: 0, z: 0 }, 0, space)
+  const input = Object.assign(new Set(['Space']), { stick: { forward: 1, right: 0 } })
+  player.toggleFlight(false)
+  for (let i = 0; i < 20; i++) player.step(.05, input, space, false)
+  assert.ok(player.pos.y > 10 && player.pos.z < -20)
+  input.delete('Space')
+  input.add('KeyC')
+  input.stick.forward = 0
+  for (let i = 0; i < 12; i++) player.step(.05, input, space, false)
+  assert.ok(player.velocity.y < -10 && player.speed < .01)
+  input.clear()
+  for (let i = 0; i < 30; i++) player.step(.05, input, space, false)
+  assert.ok(player.flying && Math.abs(player.velocity.y) < .01)
+})
+
 test('driveways meet the near curb on both sides of the turnaround and the starting straight', () => {
   for (const angle of [.44, Math.PI]) {
     const p = {

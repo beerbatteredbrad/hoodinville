@@ -13,7 +13,7 @@
 * { box-sizing: border-box }
 body, h1, h2, p { margin: 0 }
 body { overflow: hidden }
-[hidden], .library { display: none !important }
+[hidden], .library, :root:not(.touch) .touch-only, .touch .keys-only, .touch kbd { display: none !important }
 canvas { display: block }
 #game, #loading, #title, #overlay, #shade, #impact, #hud { position: fixed; inset: 0; width: 100%; height: 100% }
 #game { outline: none; touch-action: none }
@@ -43,7 +43,8 @@ h1 { margin: clamp(13px, 2.4vh, 30px) 0 0 -.54vw; filter: drop-shadow(0 6px 1px 
 h1 svg { width: 100%; display: block; overflow: visible }
 .intro p { margin: clamp(15px, 3.3vh, 45px) 0 clamp(23px, 5.3vh, 70px); font-size: clamp(15px, 1.4vw, 24px); max-width: 24em; line-height: 1.48; text-shadow: 0 1px 6px #0e193a; font-weight: 500; text-wrap: balance }
 .buttons, #utilities { display: flex; flex-wrap: wrap; align-items: center; gap: clamp(10px,1vw,18px) }
-button {
+button { touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+button[data-action] {
   position: relative;
   border: 0;
   color: var(--paper);
@@ -58,7 +59,7 @@ button {
 button.primary { background: var(--amber); color: #121f37 }
 button.primary::after { content: ""; display: inline-block; margin-left: 1.38em; width: .5em; height: .5em; border-right: .19em solid; border-top: .19em solid; transform: rotate(45deg) translateY(-.04em) }
 button.quiet { background: #30435ee0; box-shadow: inset 0 0 0 1px #e4ffff45 }
-button:hover, button:focus-visible { outline: none; color: var(--navy); background: var(--aqua); transform: translateY(-2px) }
+button[data-action]:hover, button[data-action]:focus-visible { outline: none; color: var(--navy); background: var(--aqua); transform: translateY(-2px) }
 button.primary:hover, button.primary:focus-visible { background: #ffdf8e }
 button:active { transform: scale(.98) }
 .title-bottom { bottom: 5.8%; color: #deedf5; font-size: clamp(10px, .87vw, 14px); letter-spacing: .12em }
@@ -74,12 +75,13 @@ button:active { transform: scale(.98) }
   display: flex; align-items: center; box-shadow: 0 6px 22px #07132666; text-align: center; white-space: nowrap;
 }
 #tour nav button { font-size: 27px; min-height: 48px; clip-path: none }
-#tour nav span { position: absolute; bottom: 115%; width: 100%; font-size: 13px; font-weight: 600; text-shadow: 0 1px 4px #000 }
+#tour nav > span { position: absolute; bottom: 115%; width: 100%; font-size: 13px; font-weight: 600; text-shadow: 0 1px 4px #000 }
 #shot { min-width: min(56vw,265px); padding: 0 11px; font-size: clamp(12px,1vw,15px); white-space: pre }
 .guide a { color: var(--aqua) }
 #silent, .muted #waves { display: none }
 .muted #silent { display: initial }
 #hud { font-size: clamp(12px,1vw,17px); --pad: clamp(16px,2.55vw,48px) }
+button[data-key] { color: inherit; font-size: inherit; padding: 0; border: 0; appearance: none }
 .location {
   position: absolute; top: var(--pad); left: var(--pad); padding: 1em 3.2em 1em 1.16em;
   background: linear-gradient(105deg,#0c1934ed,#152344c9 70%,#1324415e);
@@ -95,10 +97,11 @@ button:active { transform: scale(.98) }
 .gold, #score .gold { color: var(--amber) }
 #scanner { position: absolute; top: var(--pad); right: var(--pad); display: grid; gap: .65em; justify-items: center; font-size: .9em }
 #radar { width: clamp(118px,min(14vw,24vh),232px); height: auto; filter: drop-shadow(0 3px 10px #05132961) }
-#scanner span, #hints, #actions > span, #life, #interaction, #toast { background: #0e1b36d9; padding: .57em .88em; border-radius: 3px }
+#map-hint, #hints, #actions > button, #life, #interaction, #toast { background: #0e1b36d9; padding: .57em .88em; border-radius: 3px }
 kbd { display: inline-block; color: var(--navy); background: var(--paper); min-width: 1.56em; font-size: .95em; padding: .26em .4em .2em; text-align: center; border-radius: 3px; margin-right: .35em }
 #actions { position: absolute; right: var(--pad); bottom: var(--pad); display: flex; gap: .6em; white-space: nowrap }
-#actions > span { position: relative; border-bottom: 3px solid var(--accent, var(--aqua)) }
+#actions > button { position: relative; border-bottom: 3px solid var(--accent, var(--aqua)) }
+#actions svg, #actions small:empty { display: none }
 #hud:not([data-zone="arena"]) :is(#combo,#gauntlet,#vortex,#nova) { display: none }
 #gauntlet { --accent: var(--amber) }
 #vortex { --accent: #d7a9ff }
@@ -116,7 +119,7 @@ kbd { display: inline-block; color: var(--navy); background: var(--paper); min-w
 #hints { position: absolute; bottom: var(--pad); left: var(--pad); font-size: .88em }
 #hints kbd:not(:first-child) { margin-left: 1.2em }
 #target, #interaction, #toast, #enemy { position: absolute; transform: translate(-50%,-50%); text-align: center; white-space: nowrap }
-#target { text-shadow: 0 2px 5px #0e1b36; font-size: .92em; display: grid; justify-items: center; gap: .5em }
+#target { left: var(--aim-x); text-shadow: 0 2px 5px #0e1b36; font-size: .92em; display: grid; justify-items: center; gap: .5em }
 #target span { background: #101c39e0; padding: .44em .76em; border-radius: 2px; border-top: 2px solid var(--marker) }
 #target b { width: 1.35em; height: 1.35em; border: .26em solid var(--marker); transform: rotate(45deg); background: var(--navy); box-shadow: 0 1px 7px #1724427d }
 #interaction { top: 75%; left: 50%; font-size: 1.04em; box-shadow: inset 0 -3px var(--amber) }
@@ -195,7 +198,7 @@ progress::-webkit-progress-value { background: var(--aqua) }
   .location { padding-right: 1.9em; max-width: calc(100% - 139px) }
   #radar { width: 101px }
   #toast { top: 26%; max-width: 90vw }
-  #actions > span { padding-inline: .56em }
+  #actions > button { padding-inline: .56em }
   #hud[data-zone="arena"] #actions { display: grid; grid-template-columns: repeat(3,auto); row-gap: 1.9em }
   #life { bottom: calc(var(--pad) + 9.7em) }
   .guide dl { grid-template-columns: 1fr; gap: .5em }
@@ -206,4 +209,120 @@ progress::-webkit-progress-value { background: var(--aqua) }
   .locale, .title-bottom, #hints { display: none }
   .intro p { margin: 14px 0 }
   #utilities { top: 12px; right: 12px }
+}
+
+.touch {
+  --top: max(12px, env(safe-area-inset-top));
+  --bottom: max(20px, calc(8px + env(safe-area-inset-bottom)));
+  --left: calc(15px + env(safe-area-inset-left));
+  --right: calc(15px + env(safe-area-inset-right));
+  --edge: max(var(--left), 4.5vw);
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch #utilities { top: var(--top); right: var(--right) }
+.touch .locale { top: var(--top) }
+.touch #tour { top: var(--top); left: var(--left) }
+.touch #tour nav { bottom: var(--bottom) }
+.touch #overlay {
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr);
+}
+.touch #panel { max-height: 100%; max-width: 100%; overscroll-behavior: contain }
+.touch #panel.pause { margin-top: 54px; max-height: calc(100% - 54px) }
+.touch #panel button, .touch #panel .destinations button { min-height: 44px }
+.touch .guide dt { color: var(--aqua); font-weight: 700 }
+.touch #hud {
+  --radar: clamp(78px,22vmin,132px);
+  --key: clamp(54px,16vmin,78px);
+  --gap: clamp(6px,2vmin,10px);
+  --info: calc(100vw - var(--left) - var(--right) - var(--radar) - 64px);
+  font-size: clamp(10px,2.7vmin,14px);
+}
+.touch #hud button, .touch #stick { pointer-events: auto; touch-action: none }
+.touch #hud button > *, .touch #stick > * { pointer-events: none }
+.touch #hints, .touch #hud[data-zone="arena"] #score { display: none }
+.touch .location { left: var(--left); top: var(--top); max-width: var(--info); padding: .7em 1.6em .7em .8em }
+.touch #objective { font-size: 1.12em }
+.touch #scanner { right: var(--right); top: var(--top); gap: 2px }
+.touch #radar { width: var(--radar) }
+.touch #map-hint { padding: .65em; color: var(--aqua) }
+.touch #map-hint::before { content: ""; position: absolute; inset: 0 }
+.touch #pause {
+  position: absolute; top: var(--top); right: calc(var(--right) + var(--radar) + 10px);
+  width: 44px; height: 44px; background: #101e37dc; border: 1px solid #d8fff992; border-radius: 50%;
+}
+.touch #pause svg { width: 22px; vertical-align: middle }
+.touch #life {
+  left: var(--left); top: calc(var(--top) + 5.6em); bottom: auto;
+  width: min(var(--info), 16em); padding: .7em .85em;
+}
+.touch #life .eyebrow { gap: .5em; letter-spacing: .075em }
+.touch #hud #toast { top: calc(var(--top) + 2em); max-width: 34vw }
+.touch #target span {
+  transform: translateX(clamp(calc(50% + var(--left) - var(--aim-x)), 0px, calc(100vw - var(--right) - var(--aim-x) - 50%)));
+}
+.touch #interaction {
+  top: auto; bottom: var(--bottom); transform: translateX(-50%); white-space: normal;
+  min-height: 46px; max-width: 37vw; background: var(--amber); color: var(--navy);
+  font-size: 1.1em; padding-inline: 1.4em; border-radius: 24px; box-shadow: 0 3px 10px #081b3677;
+}
+.touch #stick {
+  position: absolute; bottom: var(--bottom); left: var(--left);
+  width: clamp(100px,30vmin,148px); aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle,#102440b8 35%,#0c213c6b 65%); color: #efffffd9;
+  border: 2px solid #ecfffda8; box-shadow: 0 3px 14px #0a213f55, inset 0 0 12px #0f183e66;
+}
+#stick svg { width: 100% }
+#thumb {
+  position: absolute; inset: 29%; border-radius: 50%; border: 2px solid #f4fffe;
+  background: linear-gradient(140deg,#b8fff9de,#58d6e5bc);
+  box-shadow: 0 2px 8px #061b3780; transition: transform .12s;
+}
+#stick.pressed { border-color: var(--aqua); color: var(--aqua) }
+#stick.pressed #thumb { background: var(--aqua); box-shadow: 0 0 15px #39ffc995; transition: none }
+.touch #hud #actions {
+  right: var(--right); bottom: var(--bottom); gap: var(--gap);
+  display: grid; grid-template: repeat(2,var(--key)) / repeat(2,var(--key));
+}
+.touch #hud[data-zone="arena"] #actions { grid-template-columns: repeat(3,var(--key)) }
+.touch #dash { grid-area: 2 / 1 }
+.touch #jump { grid-area: 2 / 2 }
+.touch #combo { grid-area: 2 / 3 }
+.touch #descend, .touch #vortex { grid-area: 1 / 1 }
+.touch #flight, .touch #gauntlet { grid-area: 1 / 2 }
+.touch #nova { grid-area: 1 / 3 }
+.touch #actions > button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 0; border-radius: 50%; background: linear-gradient(140deg,#1b3a58e6,#0a1733dc);
+  font-size: clamp(9px,2.5vmin,12px); letter-spacing: .015em; line-height: 1;
+  border: 1.5px solid var(--accent,var(--aqua)); box-shadow: 0 3px 12px #061c3559;
+}
+.touch #actions svg {
+  display: block; width: 2em; height: 2em; stroke: var(--accent,var(--aqua)); fill: none;
+  stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+}
+.touch #actions #jump { background: var(--aqua); color: var(--navy); --accent: var(--navy); border-color: #cafffa }
+.touch #actions #combo { background: var(--amber); color: var(--navy); border-color: #ffebae; gap: 7px }
+.touch #combo i { background: #684d26; width: .63em; height: .63em }
+.touch #combo .lit { background: white; box-shadow: 0 0 6px white }
+.touch #actions #flight { border-color: var(--aqua); padding: 0 0 .5em }
+.touch #flight strong { font-size: 1.4em; min-width: auto; margin: 0 }
+.touch #flight progress { bottom: 16%; left: 25%; width: 50%; height: 3px }
+.touch #actions .spent { color: #bfcbde; border-color: #8498ad }
+.touch #actions .spent svg { display: none }
+.touch #actions small { order: -1; position: static; font-size: 1.25em; background: none; padding: 0 }
+.touch #hud button.pressed { filter: brightness(1.4); box-shadow: 0 0 0 3px white }
+@media(orientation: portrait), (max-width: 539px) {
+  .touch #hud #toast { top: calc(var(--top) + var(--radar) + 5em); max-width: 84vw }
+  .touch #interaction { bottom: calc(var(--bottom) + 2 * var(--key) + var(--gap) + 16px); max-width: 90vw }
+}
+@media(max-height: 530px) and (orientation: landscape) {
+  .touch #panel { padding: 14px 18px }
+  .touch #panel .buttons { margin-top: 12px }
+  .touch #panel.map { width: 100% }
+  .touch #district { max-height: 50vh }
+  .touch .map-grid { grid-template-columns: minmax(0,1fr) minmax(260px,1.22fr) }
+  .touch .destinations { grid-template-columns: 1fr 1fr }
+  .touch .destinations div, .touch .destinations span { display: none }
 }

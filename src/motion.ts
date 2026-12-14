@@ -5,6 +5,11 @@ import { clamp, type Point, type Space } from './map.ts'
 export const dashCooldown = 1.45
 export const flightDuration = 25
 
+interface Input {
+  has(code: string): boolean
+  stick?: { right: number; forward: number }
+}
+
 export class Runner {
   readonly pos = new Vector3()
   readonly velocity = new Vector3()
@@ -60,24 +65,31 @@ export class Runner {
     return true
   }
 
-  private input(keys: Set<string>) {
-    const f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'))
-    const r = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
+  private movement(keys: Input) {
+    let f = Number(keys.has('KeyW')) - Number(keys.has('KeyS'))
+    let r = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
+    const stick = f || r ? undefined : keys.stick
+    if (stick) {
+      f = stick.forward
+      r = stick.right
+    }
+    const sprint = !!stick || keys.has('ShiftLeft') || keys.has('ShiftRight')
+    const speed = this.flying ? (sprint ? 24 : 15) : sprint ? 12.4 : 6.7
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw)
-    return new Vector3(s * f + c * r, 0, s * r - c * f).normalize()
+    return new Vector3(s * f + c * r, 0, s * r - c * f).clampLength(0, 1).multiplyScalar(speed)
   }
 
-  burst(keys: Set<string>) {
+  burst(keys: Input) {
     if (this.cooldown > 0) return false
     this.dash = .205
     this.cooldown = dashCooldown
-    const dir = this.input(keys)
+    const dir = this.movement(keys).normalize()
     if (!dir.lengthSq()) dir.set(Math.sin(this.yaw), 0, -Math.cos(this.yaw))
     this.velocity.copy(dir).multiplyScalar(30)
     return true
   }
 
-  step(dt: number, keys: Set<string>, space: Space, inArena: boolean) {
+  step(dt: number, keys: Input, space: Space, inArena: boolean) {
     if (this.flying && !this.endless) {
       this.flightLeft = Math.max(0, this.flightLeft - dt)
       if (!this.flightLeft) this.toggleFlight(false)
@@ -90,9 +102,7 @@ export class Runner {
     this.cooldown = Math.max(0, this.cooldown - dt)
     const v = this.velocity
     if (!this.dash) {
-      const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight')
-      const speed = this.flying ? (sprint ? 24 : 15) : sprint ? 12.4 : 6.7
-      const dir = this.input(keys).multiplyScalar(speed)
+      const dir = this.movement(keys)
       v.x = MathUtils.damp(v.x, dir.x, 18, dt)
       v.z = MathUtils.damp(v.z, dir.z, 18, dt)
       if (this.flying) {
