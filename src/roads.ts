@@ -34,11 +34,11 @@ class GroundMap {
 
   constructor() {
     const canvas = document.createElement('canvas')
-    const scale = 4
-    canvas.width = width * scale
-    canvas.height = depth * scale
+    canvas.width = Math.min(4096, width * 4)
+    canvas.height = Math.min(4096, depth * 4)
     const c = this.ctx = canvas.getContext('2d')!
-    c.setTransform(scale, 0, 0, scale, -west * scale, -north * scale)
+    c.scale(canvas.width / width, canvas.height / depth)
+    c.translate(-west, -north)
     c.fillStyle = '#00ff00'
     c.fillRect(west, north, width, depth)
     c.beginPath()

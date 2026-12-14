@@ -103,7 +103,7 @@ kbd { display: inline-block; color: var(--navy); background: var(--paper); min-w
 #actions > button { position: relative; border-bottom: 3px solid var(--accent, var(--aqua)) }
 #actions svg, #actions small:empty { display: none }
 #hud:not([data-zone="arena"]) :is(#combo,#gauntlet,#vortex,#nova) { display: none }
-#gauntlet { --accent: var(--amber) }
+#rides, #gauntlet { --accent: var(--amber) }
 #vortex { --accent: #d7a9ff }
 #nova { --accent: #8adfff }
 #actions kbd { background: var(--accent, var(--paper)) }
@@ -149,17 +149,34 @@ progress::-webkit-progress-value { background: var(--aqua) }
 #panel .text { background: transparent; font-size: 12px; padding: 0 4px; text-decoration: underline; color: #bdd3e8 }
 #panel .text:hover, #panel .text:focus-visible { color: var(--amber) }
 #panel.guide { width: min(92vw, 740px) }
+.guide p + p { margin-top: .65em }
+#overlay:has(.chat) { backdrop-filter: none; background: linear-gradient(90deg, transparent 36%, #0c183488); justify-items: end }
+#panel.chat { width: min(49vw, 560px); border-color: var(--amber) }
+#panel.chat .buttons { display: grid; gap: .55em }
+#panel.chat .quiet, #panel.chat .primary { text-align: left; text-transform: none; letter-spacing: .012em; font-size: clamp(14px,1.2vw,18px); padding-block: .45em }
+.chat .quiet kbd { background: var(--aqua); margin-right: .84em }
+#panel.rides { width: min(94vw, 660px) }
+.ride-grid, .ride-grid > div { display: grid; gap: .56em }
+.ride-grid > div { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+#panel .ride-grid button { text-align: left; border-left: 3px solid var(--accent); padding: .88em; clip-path: none }
+.ride-grid kbd { background: var(--accent) }
+.ride-grid small { display: block; margin-top: .42em; letter-spacing: 0; font: 550 clamp(12px,1vw,16px)/1.3 "Segoe UI", sans-serif; text-transform: none }
 .guide dl { display: grid; grid-template-columns: auto 1fr; gap: .57em 1.4em; font-size: clamp(13px,1.05vw,17px); align-items: center; margin: 1.4em 0 }
 .guide dt, .guide dd { margin: 0 }
 .guide small { display: block; color: #b9c7d9; line-height: 1.5; font-size: .79rem; margin-top: 1.4em }
-#panel.map { width: min(94vw, 1120px); padding: clamp(16px,2.25vw,32px) }
-.map-grid { display: grid; gap: 1.3em; grid-template-columns: minmax(0,1fr) minmax(240px,29%); align-items: center }
+#panel.map { width: min(94vw, 1340px); padding: clamp(16px,2.25vw,32px) }
+.map-grid { display: grid; gap: 1.3em; grid-template-columns: minmax(0,1fr) minmax(260px,29%); align-items: center }
 #district { width: 100%; max-height: 57vh; object-fit: contain }
 .destinations { display: grid; gap: .45em }
 .destinations div { margin-bottom: .38em }
 #panel .destinations button { display: flex; justify-content: space-between; align-items: center; padding: .82em; text-align: left; font-size: clamp(11px,.9vw,15px); min-height: 34px; border-left: 3px solid var(--accent); clip-path: none }
 .destinations span { font-size: 85%; color: var(--accent) }
 .destinations button:is(:hover,:focus-visible) span { color: var(--navy) }
+@media(min-width: 950px) and (min-aspect-ratio: 6/5) {
+  .map-grid { grid-template-columns: minmax(0,1fr) minmax(395px,40%) }
+  .destinations { grid-template-columns: 1fr 1fr }
+  .destinations div { grid-column: 1 / -1 }
+}
 #notice { position: fixed; bottom: 2%; width: 100%; z-index: 10; padding: .5em; text-align: center; color: var(--amber); background: #111e36e0 }
 @media(max-width: 960px) {
   #hints { display: none }
@@ -180,6 +197,8 @@ progress::-webkit-progress-value { background: var(--aqua) }
   #district { max-height: 37vh }
   .destinations { grid-template-columns: 1fr 1fr }
   .destinations div { grid-column: 1 / -1 }
+  #overlay:has(.chat) { background: linear-gradient(transparent 36%,#0c183488); place-items: end center }
+  #overlay #panel.chat { width: min(100%, 540px); max-height: 56vh }
 }
 @media(max-width: 610px) {
   .locale {
@@ -203,7 +222,11 @@ progress::-webkit-progress-value { background: var(--aqua) }
   #life { bottom: calc(var(--pad) + 9.7em) }
   .guide dl { grid-template-columns: 1fr; gap: .5em }
   .guide dd { margin-bottom: .7em }
-  .destinations { grid-template-columns: 1fr }
+  .destinations span { display: none }
+  #panel .destinations button { padding: .56em }
+  #panel.rides, #panel.chat { padding: 16px }
+  #panel .ride-grid button { padding: .64em }
+  #panel.chat .buttons, #panel.rides .buttons { margin-top: 12px }
 }
 @media(max-height: 530px) {
   .locale, .title-bottom, #hints { display: none }
@@ -289,7 +312,7 @@ progress::-webkit-progress-value { background: var(--aqua) }
 .touch #dash { grid-area: 2 / 1 }
 .touch #jump { grid-area: 2 / 2 }
 .touch #combo { grid-area: 2 / 3 }
-.touch #descend, .touch #vortex { grid-area: 1 / 1 }
+.touch #rides, .touch #descend, .touch #vortex { grid-area: 1 / 1 }
 .touch #flight, .touch #gauntlet { grid-area: 1 / 2 }
 .touch #nova { grid-area: 1 / 3 }
 .touch #actions > button {
@@ -320,9 +343,14 @@ progress::-webkit-progress-value { background: var(--aqua) }
 @media(max-height: 530px) and (orientation: landscape) {
   .touch #panel { padding: 14px 18px }
   .touch #panel .buttons { margin-top: 12px }
-  .touch #panel.map { width: 100% }
-  .touch #district { max-height: 50vh }
-  .touch .map-grid { grid-template-columns: minmax(0,1fr) minmax(260px,1.22fr) }
-  .touch .destinations { grid-template-columns: 1fr 1fr }
-  .touch .destinations div, .touch .destinations span { display: none }
+  .touch #panel.map { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) minmax(260px,1.24fr); column-gap: 14px; align-items: center }
+  .touch #panel.map .buttons { margin-top: 4px; gap: 6px }
+  .touch #panel.map .buttons button { padding-inline: .68em; font-size: 11px }
+  .touch #district { max-height: 48vh }
+  .touch .map-grid { display: contents }
+  .touch .destinations { grid-area: 1 / 2 / 4 / 3; grid-template-columns: 1fr 1fr; gap: 5px }
+  .touch .destinations div, .touch .destinations span, .touch #panel.map > .eyebrow { display: none }
+  .touch #panel:is(.chat,.rides) h2, .touch #panel.map h2 { font-size: 25px; margin-block: .16em .32em }
+  .touch #panel .ride-grid button { padding: .51em .74em }
+  .touch #panel.chat .buttons { gap: 5px }
 }

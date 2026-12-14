@@ -2,7 +2,7 @@ import * as T from 'three'
 import { halfPi, Scenery, seeded, sign, tau } from './art.ts'
 import { clamp, ground, lerp, rotary, skateEdge, type Space } from './map.ts'
 import { blockwork, bulb, cedar, halo, metal, texture } from './materials.ts'
-import { evergreen, shrub, tuft } from './plants.ts'
+import { shrub, tuft } from './plants.ts'
 import type { Paving } from './roads.ts'
 
 const iron = 0x24282b
@@ -204,10 +204,6 @@ export function rotaryPark(root: T.Group, s: Scenery, space: Space, paving: Pavi
   sign(root, 'SKATE  /  BMX', 155.39, signY + 1, -143, 3.44, .3, '#204b42', '#c4db87', -halfPi)
   sign(root, 'ROTARY PARK', 155.61, signY + 1.33, -143, 3.44, .67, '#204b42', '#fff7d5', halfPi)
   const rand = seeded(324)
-  for (let j = 0; j < 36; j++) {
-    const x = 233 + rand() * 52, z = -155 + rand() * 71
-    evergreen(s.at(x, ground(x, z), z), 12 + rand() * 16, rand)
-  }
   for (let j = 0; j < 134; j++) {
     const a = rand() * tau, x = 180 + 22.7 * Math.cos(a), z = -142 + 17.8 * Math.sin(a)
     if (x < 161 || (z > -128 && z < -123)) continue

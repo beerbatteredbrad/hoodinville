@@ -15,7 +15,7 @@ const pewter = 0x5a6267
 const red = 0x9c3a31
 const pane = new T.PlaneGeometry()
 
-function glazing(s: Scenery, x: number, y: number, w: number, h: number, columns: number, rows: number, warm = false) {
+export function glazing(s: Scenery, x: number, y: number, w: number, h: number, columns: number, rows: number, warm = false) {
   const a = s.at(x, y, .035)
   a.box(0x293e42, 0, 0, .02, w + .16, h + .16, .13)
   a.put(pane, warm ? 0xffefcc : 0x7296a9, 0, 0, .095, w, h, 1, 0, 0, 0, warm ? clerestory : glass)

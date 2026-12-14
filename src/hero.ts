@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { coral, glow, group, halfPi, ink, ivory, mint, part, ring, tau } from './art.ts'
+import { coral, donut, glow, group, halfPi, ink, ivory, mint, part, ring, tau } from './art.ts'
 import { contactPhase, type Battle } from './battle.ts'
+import { bicycle, glider, skateboard } from './gear.ts'
 import { clamp } from './map.ts'
 import type { Runner } from './motion.ts'
 
@@ -86,6 +87,10 @@ export class Hero {
   private eyes: T.Mesh[] = []
   private stride = 0
   private gauntlet = starGauntlet(this.limbs[1].palm)
+  private bike = bicycle(this.root)
+  private board = skateboard(this.root)
+  private kite = glider(this.root)
+  readonly hat = donut(this.head, 0, .554, .05, .368)
   readonly buddy = duck(this.root)
 
   constructor() {
@@ -132,10 +137,24 @@ export class Hero {
       this.tails.push(tail)
     }
     this.buddy.scale.setScalar(.56)
+    this.hat.rotation.x = -halfPi - .14
   }
 
-  animate(dt: number, t: number, player: Runner, fight?: Battle) {
-    const { speed, dash, wingsOpen: flying } = player
+  animate(dt: number, t: number, player: Runner, fight?: Battle, dancing = false) {
+    const { speed, dash, wingsOpen: flying, ride, flip } = player
+    const bike = this.bike.root.visible = ride === 'bike'
+    const board = this.board.visible = ride === 'board'
+    const kite = this.kite.visible = ride === 'glider'
+    if (bike) {
+      this.bike.wheels.forEach(wheel => { wheel.rotation.x -= speed * dt / .36 })
+      this.bike.crank.rotation.x -= dt * Math.min(14, speed * .9)
+    }
+    if (board) {
+      this.board.rotation.z = tau * T.MathUtils.smoothstep(flip, .08, .94)
+      this.board.rotation.x = .34 * Math.sin(flip * tau)
+      this.board.position.y = .192 + Math.sin(flip * Math.PI) * .124
+    }
+    if (kite) this.kite.rotation.z = .04 * Math.sin(3 * t) + .22 * Math.sin(player.face - player.yaw)
     const airborne = !player.grounded
     const move = fight?.move
     const progress = move ? Math.min(1, move.age / move.duration) : 0
@@ -154,8 +173,17 @@ export class Hero {
     this.body.rotation.x = dash ? -.65 : flying ? -.23 - .56 * moving : punch ? -.38 * strength : -.15 * moving
     this.body.rotation.y = heavy ? tau * T.MathUtils.smoothstep(progress, .05, .82) :
       punch ? hand * strength * .72 : .12 * wave * stride
+    this.body.rotation.z = dancing ? .24 * Math.sin(t * 9) : 0
     this.head.rotation.x = flying ? -this.body.rotation.x * .81 : .043 * Math.sin(t * 2)
     this.head.rotation.y = punch ? -.49 * hand * strength : .093 * Math.sin(t * 1.43)
+    if (ride) {
+      this.body.position.set(0, bike ? 1.14 : board ? 1.13 + .21 * Math.sin(flip * Math.PI) : 1.02, bike ? .2 : 0)
+      this.body.rotation.set(bike ? -.32 : board ? -.15 : -.49, board ? 1.24 : 0, 0)
+      this.head.rotation.set(-this.body.rotation.x * .75, board ? -1.03 : 0, 0)
+    } else if (dancing) {
+      this.body.position.y += .37 * Math.abs(Math.sin(t * 9))
+      this.body.rotation.y = t * 5.2
+    }
     this.gauntlet.visible = heavy
     this.gauntlet.scale.setScalar(.28 + 1.18 * Math.sqrt(strength))
     this.eyes.forEach(eye => { eye.scale.y = t % 4.3 < .13 ? .025 : .154 })
@@ -177,6 +205,30 @@ export class Hero {
         heavy ? 1.24 : airborne && !fight ? .84 : .14)
       elbow.rotation.x = flying ? .21 : !fight ? .57 + moving * .54 :
         casting || heavy ? .32 : 1.83 - hit * 1.68
+      if (bike) {
+        // Solve the two leg segments from the hip to the rotating pedal.
+        const phase = this.bike.crank.rotation.x
+        const down = .61 - dir * .13 * Math.cos(phase), forward = .195 - dir * .13 * Math.sin(phase)
+        knee.rotation.x = -2 * Math.acos(Math.min(1, Math.hypot(down, forward) / .789))
+        hip.rotation.x = Math.atan2(forward, down) - knee.rotation.x / 2 - this.body.rotation.x
+        foot.rotation.x = -hip.rotation.x - knee.rotation.x - this.body.rotation.x
+        shoulder.rotation.set(1.38, 0, dir * .07)
+        elbow.rotation.x = .54
+      } else if (board) {
+        hip.rotation.set(.69 + .48 * flip, 0, dir * .36)
+        knee.rotation.x = -1.08 - .8 * flip
+        foot.rotation.x = .54 + .32 * flip
+        shoulder.rotation.set(-.1, 0, dir * (.87 + .27 * Math.sin(t * 3) + .45 * flip))
+        elbow.rotation.x = .25
+      } else if (kite) {
+        hip.rotation.x = -.14 + dir * .16
+        knee.rotation.x = -.44
+        shoulder.rotation.set(1.83, 0, dir * .3)
+        elbow.rotation.x = .78
+      } else if (dancing) {
+        shoulder.rotation.z = dir * (1.94 + .61 * Math.cos(t * 9))
+        hip.rotation.x = dir * Math.sin(t * 9) * .64
+      }
       palm.scale.setScalar(fight ? 1.31 + hit * .51 : 1)
       flash.material.color.set(move?.skill === 'vortex' ? 0xc17aff : mint)
       flash.material.opacity = casting ? strength : hit * .8

@@ -1,15 +1,19 @@
 import type { Battle } from './battle.ts'
-import { bounds, campus, circuit, exit, houses, pavement, pond, rotary, sites, spots, streets, track, treesAt, turnaround, type Point } from './map.ts'
+import { bridge, businesses, onHighway, ramp, schoolBlocks, woodin } from './corridor.ts'
+import { bounds, campus, circuit, exit, houses, pavement, pond, rotary, sites, spots, stops, streets, track, treesAt, turnaround, venues, type Point } from './map.ts'
 import type { Runner } from './motion.ts'
+import { neighbors, waffles } from './neighbors.ts'
 import { collected, type Progress } from './progress.ts'
+import type { TimeTrial } from './rides.ts'
 
-export type Zone = { kind: 'street' } | { kind: 'room'; index: number } | { kind: 'arena'; fight: Battle }
+export type Zone = { kind: 'street' } | { kind: 'room'; index: number; talked?: boolean } | { kind: 'arena'; fight: Battle }
 
 const tau = Math.PI * 2
 const { west, east, north, south } = bounds
 const middle = { x: (west + east) / 2, z: (north + south) / 2 }
+const buildings = [...houses, ...Object.values(campus), ...businesses, ...schoolBlocks.map(b => ({ ...b, angle: 0 }))]
 
-export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, progress: Progress, large = false) {
+export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, progress: Progress, large = false, trial?: TimeTrial) {
   const ctx = canvas.getContext('2d')!
   const { width: w, height: h } = canvas
   const origin = large ? middle : zone.kind === 'street' ? player.pos : { x: 0, z: 0 }
@@ -53,7 +57,7 @@ export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, pro
     ctx.fillRect(0, 0, w, h)
   }
   if (zone.kind === 'street') {
-    const span = large ? 456 : 127
+    const span = large ? (east - west) / 2 + 32 : 127
     for (let i = Math.floor((origin.x - span) / 32) * 32; i <= origin.x + span; i += 32) {
       for (let j = Math.floor((origin.z - span) / 32) * 32; j <= origin.z + span; j += 32) {
         const density = treesAt(i, j)
@@ -62,7 +66,7 @@ export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, pro
     }
     ctx.strokeStyle = '#75b9d213'
     ctx.lineWidth = 1.5
-    for (let i = -550; i <= 400; i += 50) {
+    for (let i = -750; i <= 750; i += 50) {
       ctx.beginPath()
       ctx.moveTo(x(i), 0); ctx.lineTo(x(i), h)
       ctx.moveTo(0, z(i)); ctx.lineTo(w, z(i))
@@ -72,9 +76,9 @@ export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, pro
     for (const [u, v] of pond) ctx.lineTo(x(u), z(v))
     ctx.fillStyle = '#217599'
     ctx.fill()
-    for (const house of [...houses, ...Object.values(campus)]) {
+    for (const house of buildings) {
       if (Math.abs(house.x - origin.x) > span || Math.abs(house.z - origin.z) > span) continue
-      ctx.fillStyle = 'base' in house ? '#b7cdbe' : '#8eacb68c'
+      ctx.fillStyle = 'peak' in house ? '#8eacb68c' : '#b7cdbe'
       ctx.save()
       ctx.translate(x(house.x), z(house.z))
       ctx.rotate(-house.angle)
@@ -102,6 +106,8 @@ export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, pro
       ctx.fillRect(x(a), z(b), 15 * scale, 34 * scale)
     ctx.fillStyle = '#bbd2c2aa'
     ctx.fillRect(x(161), z(-153), 38 * scale, 23 * scale)
+    ctx.fillStyle = '#32887a'
+    ctx.fillRect(x(-613), z(17), 68 * scale, 58 * scale)
     for (const s of sites.slice(1))
       ctx.fillRect(x(s.door.x - s.width / 2), z(s.door.z - 20), s.width * scale, 18 * scale)
     ctx.lineJoin = ctx.lineCap = 'round'
@@ -114,6 +120,19 @@ export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, pro
     }
     circle(x(turnaround.x), z(turnaround.z), turnaround.radius * scale, '#668c9f')
     circle(x(turnaround.x), z(turnaround.z), turnaround.island * scale, '#277d60')
+    const path = (points: Point[], width: number, color: string) => {
+      ctx.beginPath()
+      for (const p of points) ctx.lineTo(x(p.x), z(p.z))
+      ctx.lineWidth = width * scale
+      ctx.strokeStyle = color
+      ctx.stroke()
+    }
+    const highway = [onHighway(0, -532), onHighway(0, 530)]
+    path(highway, bridge.width + 3, '#162e3c')
+    path(highway, bridge.width, '#69839c')
+    path(highway, 2, '#ffce73')
+    path(ramp, 5, '#78ffde')
+    path([{ x: 249, z: -95 }, { x: 330, z: -95 }], 4.5, '#c899ff')
     ctx.strokeStyle = '#71f8df'
     ctx.lineWidth = large ? 3 : 4
     ctx.setLineDash([12, 10])
@@ -130,11 +149,16 @@ export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, pro
       text('1 MI CIRCUIT', x(-320), z(107), '#71f8df', 19)
       text('WOODINVILLE HIGH', x(-149), z(-462), '#e0ebf0', 17)
       text('ROTARY PARK', x(193), z(-181), rotary.color, 17)
+      text('WOODIN ELEMENTARY', x(-561), z(-126), woodin.color, 18)
+      text('SR 522', x(299), z(-233), '#ffce85', 19)
+      text('BAKERS ROW', x(412), z(-171), '#ff99ae', 17)
     }
-    mark(rotary, rotary.color, 'S', false)
+    if (trial) path([player.pos, ...trial.course.rings.slice(trial.passed)], 2.2, '#ffdc7d')
+    for (const stop of stops) mark(stop.key === 'skyway' ? stop.arrival : stop, stop.color, stop.symbol, false)
     for (const spot of spots) {
-      mark(spot, collected(progress, spot) ? '#b8c8d8' : spot.color,
-        collected(progress, spot) ? '\u2713' : spot.gate ? `${spot.index + 1}` : sites[spot.index].symbol, spot.gate)
+      const p = large && !spot.gate && spot.index === 1 ? { x: spot.x, z: spot.z - 19 } : spot
+      mark(p, collected(progress, spot) ? '#b8c8d8' : spot.color,
+        collected(progress, spot) ? '\u2713' : spot.gate ? `${spot.index + 1}` : venues[spot.index].symbol, spot.gate)
     }
   } else if (zone.kind === 'arena') {
     circle(x(0), z(0), 21 * scale, '#385177')
@@ -145,6 +169,15 @@ export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, pro
     ctx.fillStyle = '#356071'
     ctx.fillRect(x(-10), z(-11), 20 * scale, 22 * scale)
     mark(exit, '#93f5de', 'E', false)
+  }
+  if (!large && zone.kind !== 'arena') {
+    const room = zone.kind === 'room' ? zone.index : undefined
+    for (const n of neighbors) {
+      if (n.room !== room || n.kind === 'bears' || (n === waffles && progress.dog)) continue
+      circle(x(n.x), z(n.z), 10, '#081935')
+      circle(x(n.x), z(n.z), 7, '#ffc356')
+    }
+    if (trial) circle(x(trial.next.x), z(trial.next.z), 12, '#ffdc7d')
   }
   ctx.save()
   ctx.translate(x(player.pos.x), z(player.pos.z))

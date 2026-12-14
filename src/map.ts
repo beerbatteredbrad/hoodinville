@@ -1,10 +1,11 @@
 import { MathUtils, Vector3 } from 'three'
+import { crossing, donuts, highwayGround, skyway, woodin, yard } from './corridor.ts'
 import ridge from './ridge.json' with { type: 'json' }
 
 export interface Point { x: number; z: number }
 export interface Bounds { west: number; east: number; north: number; south: number }
 
-export const bounds: Bounds = { west: -463, east: 222, north: -491, south: 327 }
+export const bounds: Bounds = { west: -682, east: 704, north: -491, south: 327 }
 export const terrain = {
   west: ridge.x0, north: ridge.z0,
   width: (ridge.centimeters[0].length - 1) * ridge.step, depth: (ridge.centimeters.length - 1) * ridge.step,
@@ -29,6 +30,12 @@ export const rotary = {
   name: 'Rotary Skate Park', color: '#98e2ff', x: 180, z: -142,
   arrival: { x: 162.4, z: -145.6 },
 }
+export const stops = [
+  { ...rotary, key: 'park', symbol: 'S' },
+  yard,
+  { ...crossing, key: 'crossing', symbol: 'U' },
+  { ...skyway, key: 'skyway', symbol: 'R' },
+]
 export const track = { x: -121.5, z: -191.5, angle: -.659, straight: 96, radius: 43.4 }
 export const campus = {
   gym:      { x: -163, z: -350, width: 59, depth: 41, angle: -.252, base: 17, height: 11.4 },
@@ -57,10 +64,11 @@ export const sites = [
     color: '#ff83cc', duck: { x: 6, z: -8.4 }, find: 'The pixel duck', clue: 'Try the back row of games.',
   },
 ]
-export const spots = sites.flatMap((s, i) => [
-  { ...s.gate, name: s.rift, index: i, gate: true, angle: s.facing, color: s.color },
-  { ...s.door, name: s.name, index: i, gate: false, angle: s.angle, color: s.color },
-])
+export const venues: (typeof sites[number] | typeof woodin)[] = [...sites, woodin, donuts]
+export const spots = venues.flatMap((s, index) => {
+  const door = { ...s.door, name: s.name, index, gate: false, angle: s.angle, color: s.color }
+  return 'gate' in s ? [{ ...s.gate, name: s.rift, index, gate: true, angle: s.facing, color: s.color }, door] : [door]
+})
 export type Spot = typeof spots[number]
 export const exit = { x: 0, z: 10 }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
@@ -111,6 +119,20 @@ export function ground(x: number, z: number) {
   if (x > 156 && x < 204 && z > -161 && z < -124) {
     const edge = skateEdge(x, z)
     if (edge < 4) return lerp(skateHeight(x, z), h, MathUtils.smoothstep(edge, 0, 4))
+  }
+  if (x > 190 && x < 450) {
+    if (x > 339 && z > -162 && z < -99) {
+      const edge = Math.max(Math.abs(x - donuts.door.x) - 27, Math.abs(z + 131) - 20)
+      return lerp(-7.86, h, MathUtils.smoothstep(edge, 0, 11))
+    }
+    return highwayGround(x, z, h)
+  }
+  if (x < -468 && z > -99 && z < 100) {
+    const school = Math.max(Math.abs(x + 563) - 43, Math.abs(z + 31) - 45)
+    const gym = Math.max(Math.abs(x + 513) - 25, Math.abs(z - 41) - 37)
+    const play = Math.max(Math.abs(x + 581) - 37, Math.abs(z - 47) - 30)
+    const upper = lerp(29.4, h, MathUtils.smoothstep(Math.min(school, play), 0, 13))
+    return lerp(27.8, upper, MathUtils.smoothstep(gym, 0, 10))
   }
   if (z < -104 && x < -42 && x > -202 && z > -280) {
     const dx = x - track.x, dz = z - track.z

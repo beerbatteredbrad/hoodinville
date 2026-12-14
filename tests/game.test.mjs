@@ -2,8 +2,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { arenaStart, Battle } from '../src/battle.ts'
-import { bounds, circuit, curbAccess, distance, ground, pavement, rotary, sites, Space, start, streets, turnaround } from '../src/map.ts'
+import { bridgeCollision, chimes, highwayHeight, onHighway, ramp, woodin } from '../src/corridor.ts'
+import { bearing, bounds, circuit, curbAccess, distance, ground, pavement, rotary, sites, Space, start, streets, turnaround, venues } from '../src/map.ts'
 import { flightDuration, Runner } from '../src/motion.ts'
+import { nearby } from '../src/neighbors.ts'
+import { complete, load, store } from '../src/progress.ts'
+import { rides, TimeTrial } from '../src/rides.ts'
 import { Viewfinder } from '../src/views.ts'
 
 test('the marked route closes and stays within one metre of a mile', () => {
@@ -147,6 +151,138 @@ test('a sprint tracks the west bank and the steep return from the Rotary bowl ri
   assert.ok(player.jump())
   player.step(.05, keys, space, false)
   assert.ok(player.pos.y > ground(player.pos.x, player.pos.z))
+})
+
+test('NE 195th stays under the bridge, while the festival ramp leads onto the walkable deck', () => {
+  const space = new Space(bounds, (x, z) => ground(x, z) + .11)
+  bridgeCollision(space)
+  const p = new Runner(), walk = new Set(['KeyW'])
+  function headTo(end) {
+    p.yaw = bearing(p.pos, end)
+    p.velocity.set(0, 0, 0)
+    for (let i = 0; i < 500 && distance(p.pos, end) > .34; i++) {
+      p.step(.05, walk, space, false)
+      assert.ok(p.grounded)
+    }
+    assert.ok(distance(p.pos, end) <= .34)
+  }
+  p.moveTo(ramp[0], 0, space)
+  headTo(onHighway(0, 0))
+  const lower = p.pos.y
+  assert.ok(space.resolve(p.pos).ceiling < highwayHeight(0))
+  headTo({ x: 377, z: -95 })
+  p.moveTo(ramp[0], 0, space)
+  headTo(ramp[1])
+  headTo(onHighway(0, 0))
+  assert.ok(p.pos.y > lower + 5 && Math.abs(p.pos.y - highwayHeight(0)) < .02)
+  headTo(onHighway(0, 96))
+})
+
+test('neighbors cannot be reached through the bridge deck, between rooms or after the dog joins', () => {
+  const street = (x, z) => new Vector3(x, ground(x, z) + .11, z)
+  const p = street(281, -95)
+  assert.equal(nearby(p, undefined, false)?.kind, 'raccoon')
+  assert.equal(nearby(p.setY(highwayHeight(0)), undefined, false), undefined)
+  p.set(0, 0, 2)
+  assert.equal(nearby(p, venues.indexOf(woodin), false)?.kind, 'owl')
+  assert.equal(nearby(p, 0, false), undefined)
+  assert.equal(nearby(street(22, -35), undefined, false)?.kind, 'dog')
+  assert.equal(nearby(street(22, -35), undefined, true), undefined)
+})
+
+test('musical steps bounce once per visit, not every time the runner lands in place', () => {
+  const p = new Runner(), space = new Space(bounds, ground)
+  p.moveTo(chimes[0], Math.PI / 2, space)
+  assert.equal(p.playNote(), 0)
+  assert.ok(!p.grounded && p.velocity.y > 0)
+  for (let i = 0; i < 35; i++) {
+    p.step(.05, new Set(), space, false)
+    assert.equal(p.playNote(), undefined)
+  }
+  assert.ok(p.grounded)
+  const notes = []
+  for (let i = 0; i < 15; i++) {
+    p.step(.05, new Set(['KeyW']), space, false)
+    const note = p.playNote()
+    if (note !== undefined) notes.push(note)
+  }
+  assert.deepEqual(notes, [1])
+})
+
+test('wheels coast, a kickflip needs a landing, and free gliding leaves powered wing charge alone', () => {
+  const p = new Runner(), space = new Space(bounds)
+  const idle = new Set(), stick = { stick: { forward: 1, right: 0 }, has: () => false }
+  p.moveTo(start, start.yaw, space)
+  p.mount('board')
+  for (let i = 0; i < 20; i++) p.step(.05, stick, space, false)
+  const speed = p.speed
+  p.step(.05, idle, space, false)
+  assert.ok(p.speed > speed * .75 && p.speed < speed)
+  assert.ok(p.jump() && !p.jump() && p.flip)
+  for (let i = 0; i < 20; i++) p.step(.05, idle, space, false)
+  assert.ok(p.grounded && !p.flip)
+  p.mount('bike')
+  for (let i = 0; i < 20; i++) p.step(.05, stick, space, false)
+  assert.ok(p.speed > speed)
+  p.flightLeft = 1
+  p.mount('glider')
+  assert.ok(p.burst(stick))
+  for (let i = 0; i < 40; i++) p.step(.05, stick, space, false)
+  assert.ok(p.pos.y > 10 && !p.wingsOpen)
+  assert.equal(p.flightLeft, 1)
+  assert.equal(p.toggleFlight(false), false)
+  assert.equal(p.ride, 'glider')
+  for (let i = 0; i < 160 && !p.grounded; i++) p.step(.05, idle, space, false)
+  assert.ok(p.grounded && !p.ride)
+  p.mount('bike')
+  p.moveTo(arenaStart, 0, space)
+  assert.ok(!p.ride && !p.speed)
+})
+
+test('time trials require the right ride and ring order and are finishable using movement alone', () => {
+  const p = new Runner(), space = new Space(bounds, (x, z) => ground(x, z) + .11)
+  bridgeCollision(space)
+  const skipped = new TimeTrial('bike', p, space)
+  p.pos.copy(skipped.course.rings[1])
+  p.velocity.x = 2
+  skipped.step(.05, p)
+  assert.equal(skipped.passed, 0)
+  p.toggleFlight(true)
+  assert.equal(skipped.step(.05, p), 'stopped')
+  const keys = new Set(['KeyW'])
+  for (const ride of rides) {
+    const trial = new TimeTrial(ride, p, space)
+    let result
+    for (let i = 0; i < 1200; i++) {
+      p.yaw = bearing(p.pos, trial.next)
+      p.step(.05, keys, space, false)
+      result = trial.step(.05, p)
+      if (result === 'finish' || result === 'stopped') break
+    }
+    assert.equal(result, 'finish', ride)
+    assert.ok(trial.seconds > 0)
+  }
+})
+
+test('old saves keep unlimited wings and accept new rewards and validated ride times', t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  })
+  const data = new Map([['pineshift-v1', '{"cleared":7,"ducks":7,"muted":true}']])
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value),
+  } })
+  const save = load()
+  assert.ok(complete(save) && save.muted && !save.hat)
+  save.hat = save.dog = true
+  save.best.board = 12.34
+  store(save)
+  assert.deepEqual(load(), save)
+  save.best.bike = -1
+  store(save)
+  assert.throws(load, /Invalid bike time/)
 })
 
 test('wings work at spawn, glide down on depletion and only recharge on landing', () => {

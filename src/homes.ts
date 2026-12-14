@@ -28,7 +28,7 @@ export function windowPane(s: Scenery, x: number, y: number, z: number, w: numbe
 
 // Ridge along local Z. The gable fill, roof sheets, fascia and gutters all use
 // the same pitch, including on the cross-gables that project over a porch.
-function gable(s: Scenery, w: number, d: number, rise: number, wall: number, roof: number, face: T.Material = siding) {
+export function gable(s: Scenery, w: number, d: number, rise: number, wall: number, roof: number, face: T.Material = siding) {
   const eave = w > 4 ? .345 : .22
   const slope = Math.atan2(rise, w / 2)
   const run = w / 2 + eave, length = run / Math.cos(slope)

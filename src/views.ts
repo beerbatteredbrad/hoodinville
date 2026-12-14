@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Spherical, Vector3 } from 'three'
+import { crossing, donuts, skyway, woodin } from './corridor.ts'
 import { clamp, ground, rotary, sites, start, type Space } from './map.ts'
 
 // Cameras are relative to the local grade, not to sea level.
@@ -15,6 +16,11 @@ const views = [
   { name: 'Falcon Field', eye: [-199, 97, -151], focus: [-117, 2, -195], fov: 68 },
   { name: 'Above the campus', eye: [-35, 123, -262], focus: [-106, 16, -355], fov: 69 },
   { name: sites[0].name, eye: [-154.6, 6.68, -403.4], focus: [-139.6, 3.84, -373.8], fov: 53 },
+  { name: woodin.name, eye: [-496, 11.5, -25], focus: [-523, 4.75, -10], fov: 55 },
+  { name: 'The musical yard', eye: [-561, 38, 82], focus: [-578, 2, 40], fov: 68 },
+  { name: crossing.name, eye: [257, 2.82, -91], focus: [282, 3.55, -95], fov: 62 },
+  { name: skyway.name, eye: [309, 29, -181], focus: [285, 9, -83], fov: 62 },
+  { name: donuts.name, eye: [362, 4.41, -95], focus: [377, 6.82, -120], fov: 52 },
 ]
 
 function point([x, height, z]: number[]) {

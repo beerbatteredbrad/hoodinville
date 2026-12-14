@@ -1,12 +1,15 @@
 import * as T from 'three'
 import { Scenery, coral, glow, group, halfPi, ink, ivory, mint, part, ring, sign, tau } from './art.ts'
 import { highSchool } from './campus.ts'
+import { district } from './district.ts'
 import { residential, windowPane } from './homes.ts'
 import { bounds, distance, ground, pavement, sites, Space, start, streets } from './map.ts'
 import { bulb, halo, metal, siding, unlit } from './materials.ts'
+import { bears as clearing } from './neighbors.ts'
 import { landscape, shrub } from './plants.ts'
 import { along, Paving } from './roads.ts'
 import { rotaryPark } from './rotary.ts'
+import { highway } from './skyway.ts'
 
 const trim = 0xffecd0
 
@@ -194,8 +197,6 @@ function streetlights(s: Scenery, paving: Paving) {
     [35.2, -30.64], [64.8, -40.55], [81.7, -30.64], [101.5, -40.55]]) lantern(x, z)
 }
 
-const clearing = { x: -257, z: 49 }
-
 function picnic(root: T.Group, s: Scenery, paving: Paving) {
   const { x, z } = clearing
   const y = ground(x, z)
@@ -251,6 +252,8 @@ export function neighborhood(parent: T.Scene) {
   const s = new Scenery(), paving = new Paving()
   sites.forEach((_, i) => landmark(root, s, space, paving, i))
   rotaryPark(root, s, space, paving)
+  highway(root, s, space, paving)
+  const festival = district(root, s, space, paving)
   furniture(root, s)
   curbside(root, s.nearby(), paving)
   streetlights(s, paving)
@@ -264,6 +267,7 @@ export function neighborhood(parent: T.Scene) {
     root, space,
     update(time: number, position: T.Vector3, cleared: number, eye: T.Vector3, night: boolean, scenic: boolean) {
       animate(time, night, eye)
+      festival(time)
       for (const m of staticArt.children) {
         if (m instanceof T.InstancedMesh && m.boundingSphere)
           m.visible = m.boundingSphere.distanceToPoint(eye) < m.userData.range

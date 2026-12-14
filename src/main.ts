@@ -1,15 +1,20 @@
 import * as T from 'three'
+import { Neighbors } from './actors.ts'
 import { Arena, magic, Particles } from './arena.ts'
 import { contactShadow, halfPi, mint } from './art.ts'
 import { arenaStart, Battle } from './battle.ts'
 import type { Zone } from './charts.ts'
+import { bridge, chimes, highwayCoordinates, highwayHeight, yard } from './corridor.ts'
+import { courseMarkers } from './gear.ts'
 import { Hero } from './hero.ts'
 import { action, closest, el, show, toast, touchMode, updateHud, type Screen } from './hud.ts'
 import { interior } from './interiors.ts'
 import { Lens } from './lens.ts'
-import { bearing, bounds, clamp, ground, rotary, sites, spots, start, type Spot } from './map.ts'
+import { bearing, bounds, clamp, ground, sites, spots, start, stops, venues, type Spot } from './map.ts'
 import { flightDuration, Runner } from './motion.ts'
+import { conversation, waffles, type Chat } from './neighbors.ts'
 import { complete, fresh, load, store } from './progress.ts'
+import { courses, rides, TimeTrial, type Ride } from './rides.ts'
 import { Sky } from './sky.ts'
 import { Sound } from './sound.ts'
 import { bindTouch } from './touch.ts'
@@ -31,7 +36,9 @@ const lens = new Lens(renderer, camera)
 const viewfinder = new Viewfinder()
 const sky = new Sky(scene)
 const town = neighborhood(scene)
-const rooms = sites.map((_, i) => interior(scene, i))
+const rooms = venues.map((_, i) => interior(scene, i))
+const neighbors = new Neighbors(scene)
+const markers = courseMarkers(town.root)
 const arena = new Arena(scene)
 const particles = new Particles(scene)
 const player = new Runner()
@@ -49,6 +56,8 @@ let night = false
 let zone: Zone = { kind: 'street' }
 let space = town.space
 let returnTo: Spot | undefined
+let chat: Chat | undefined
+let trial: TimeTrial | undefined
 let guideFrom: Screen = 'title'
 let elapsed = 0
 let last = performance.now()
@@ -104,9 +113,13 @@ function lockHelp() {
 
 function display(next: Screen) {
   if (next === 'guide') guideFrom = screen
+  if (screen === 'chat' && next !== 'chat') {
+    chat = undefined
+    camera.clearViewOffset()
+  }
   screen = next
   releaseKeys()
-  show(screen, zone, player, save)
+  show(screen, zone, player, save, trial, chat)
   if (next === 'scenic') el('shot').textContent = viewfinder.select(-viewfinder.index)
   if (screen === 'play') {
     canvas.focus({ preventScroll: true })
@@ -124,6 +137,8 @@ function display(next: Screen) {
 
 function switchZone(next: Zone) {
   zone = next
+  trial = undefined
+  neighbors.danceUntil = neighbors.petUntil = 0
   releaseKeys()
   particles.clear()
   toast('')
@@ -160,6 +175,66 @@ function street(destination?: Spot, leaving = false) {
   } else player.pitch = .062
 }
 
+function visit(stop: typeof stops[number]) {
+  switchZone({ kind: 'street' })
+  player.moveTo(stop.arrival, bearing(stop.arrival, stop), space)
+  player.pitch = stop === yard ? -.33 : -.18
+  display('play')
+}
+
+function ride(id: Ride, timed: boolean) {
+  const { name, title, trick } = courses[id]
+  if (timed) {
+    switchZone({ kind: 'street' })
+    trial = new TimeTrial(id, player, space)
+    toast(`${title}  /  Follow the gold rings`, 2.5)
+  } else {
+    trial = undefined
+    player.mount(id)
+    const key = touchMode() ? trick : 'Space'
+    const tip = id === 'glider' ? `Hold ${key} to stay aloft` : id === 'board' ? `${key} for a kickflip` : `${key} to clear curbs`
+    toast(`${name}  /  ${tip}`, 2.5)
+  }
+  if (id === 'bike') sound.bell()
+  else sound.dash()
+  particles.add(player.pos, courses[id].color, 21)
+  display('play')
+}
+
+function acceptReply() {
+  if (!chat?.reply) return
+  const { effect } = chat.reply
+  if (typeof effect === 'object') return ride(effect.ride, effect.trial)
+  if (effect === 'yard') return visit(yard)
+  if (zone.kind === 'room') zone.talked = true
+  if (effect === 'pet') {
+    neighbors.petUntil = elapsed + 2.5
+    toast('Waffles approves!', 1.8)
+    sound.bark()
+  } else if (effect === 'dance') {
+    neighbors.danceUntil = elapsed + 3.25
+    toast('Dance break!', 1.8)
+    sound.melody(true)
+  } else {
+    if (effect === 'dog') {
+      save.dog = chat.who !== waffles || !save.dog
+      toast(save.dog ? 'Waffles joined you!  /  Pause to chat' : 'Waffles went home')
+      sound.bark()
+    } else if (effect === 'quacks') {
+      save.quacks = !save.quacks
+      toast(save.quacks ? 'Duck dash enabled' : 'Normal dash restored')
+      sound.quack()
+    } else {
+      save.hat = !save.hat
+      toast(save.hat ? 'Sprinkle crown equipped!' : 'Hat returned')
+      sound.pop()
+    }
+    persist()
+  }
+  particles.add(player.pos.clone().setY(player.pos.y + 1), 0xff82ab, 36, 4)
+  display('play')
+}
+
 function fight(stage: number) {
   switchZone({ kind: 'arena', fight: new Battle(stage) })
   player.moveTo(arenaStart, 0, space)
@@ -184,6 +259,9 @@ function interact() {
     sound.quack()
     toast(`${find} rescued!`)
     if (complete(save)) display('finale')
+  } else if ('kind' in near) {
+    chat = conversation(near, save)
+    display('chat')
   } else {
     returnTo = near
     if (near.gate) fight(near.index)
@@ -200,6 +278,7 @@ function flight() {
     return
   }
   if (player.flying) {
+    trial = undefined
     player.pitch = Math.min(player.pitch, -.32)
     toast(touchMode() ? 'Hold Rise or Down  /  Tap Land to glide' : 'Space to rise  /  C to descend  /  R to land', 3.5)
   } else toast('Gliding down', 1.2)
@@ -211,12 +290,13 @@ function back() {
   if (screen === 'guide') display(guideFrom)
   else if (screen === 'scenic') display('title')
   else if (screen === 'reset') display('pause')
-  else if (screen === 'pause' || screen === 'map') display('play')
+  else if (screen === 'pause' || screen === 'map' || screen === 'chat' || screen === 'rides') display('play')
   else if (screen === 'play') display('pause')
 }
 
 function onButton(button: HTMLButtonElement) {
   const option = button.dataset.action
+  const stop = stops.find(s => s.key === option)
   if (option === 'sound') {
     save.muted = !save.muted
     persist()
@@ -237,11 +317,23 @@ function onButton(button: HTMLButtonElement) {
     display('play')
     toast(touchMode() ? 'Left stick to move  /  Swipe to look' :
       complete(save) ? 'Unlimited wings  /  R to fly' : `R to fly for ${flightDuration}s  /  Land to recharge`, 3.5)
-  } else if (option === 'park') {
-    switchZone({ kind: 'street' })
-    player.moveTo(rotary.arrival, bearing(rotary.arrival, rotary), space)
-    player.pitch = -.18
+  } else if (stop) visit(stop)
+  else if (option === 'mount' || option === 'race') {
+    const id = rides.find(r => r === button.dataset.ride)
+    if (id) ride(id, option === 'race')
+  } else if (option === 'dismount' || option === 'stop') {
+    trial = undefined
+    if (option === 'dismount') player.mount()
+    toast(option === 'dismount' ? 'On foot' : 'Trial ended', 1.4)
     display('play')
+  } else if (option === 'buddy') {
+    chat = conversation(waffles, save)
+    display('chat')
+  } else if (chat && (option === 'ask' || option === 'again')) {
+    chat.reply = option === 'ask' ? chat.choices[Number(button.dataset.index)] : undefined
+    display('chat')
+  } else if (option === 'accept') {
+    acceptReply()
   } else if (option === 'confirm' || option === 'home') {
     if (option === 'confirm') {
       save = { ...fresh(), muted: save.muted }
@@ -265,7 +357,7 @@ function onButton(button: HTMLButtonElement) {
     display('play')
   } else if (option === 'back') back()
   else if (option === 'resume') display('play')
-  else if (option === 'guide' || option === 'map' || option === 'reset') display(option)
+  else if (option === 'guide' || option === 'map' || option === 'rides' || option === 'reset') display(option)
 }
 
 function eventButton(event: MouseEvent) {
@@ -298,6 +390,16 @@ function press(code: string) {
     display(screen === 'map' ? 'play' : 'map')
     return
   }
+  if (code === 'KeyB' && zone.kind === 'street' && (screen === 'play' || screen === 'rides')) {
+    display(screen === 'rides' ? 'play' : 'rides')
+    return
+  }
+  if ((screen === 'chat' || screen === 'rides') && /^Digit[123]$/.test(code)) {
+    const choices = el('panel').querySelectorAll<HTMLButtonElement>('[data-action="ask"],[data-action="mount"]')
+    const button = choices[Number(code.at(-1)) - 1]
+    if (button) onButton(button)
+    return
+  }
   if (screen !== 'play') return
   if (zone.kind === 'arena') {
     if (code === 'KeyF') zone.fight.request('combo')
@@ -308,8 +410,10 @@ function press(code: string) {
   else if (code === 'KeyR' && zone.kind === 'street') flight()
   if (code === 'Space' && player.jump()) sound.jump()
   if (code === 'KeyQ' && player.burst(input)) {
-    particles.add(player.pos, mint, 20)
-    sound.dash()
+    const honk = zone.kind !== 'arena' && save.quacks
+    particles.add(player.pos, honk ? 0xffc356 : mint, 20)
+    if (honk) sound.quack()
+    else sound.dash()
   }
 }
 
@@ -408,11 +512,42 @@ function combat(dt: number, battle: Battle) {
   }
 }
 
+function activities(dt: number) {
+  const note = player.playNote()
+  if (note !== undefined) {
+    sound.note(note)
+    particles.add(player.pos, chimes[note].color, 38, 6)
+  }
+  if (!trial) return
+  const result = trial.step(dt, player)
+  if (!result) return
+  if (result === 'stopped') {
+    toast('Touchdown  /  Open Rides to try again')
+  } else if (result === 'ring') {
+    particles.add(player.pos, 0xffc356, 26, 6)
+    sound.note((trial.passed - 1) % 8)
+    return
+  } else {
+    const { seconds, ride, course } = trial
+    const best = save.best[ride]
+    const record = !best || seconds < best
+    if (record) {
+      save.best[ride] = seconds
+      persist()
+    }
+    toast(`${course.title}  /  ${seconds.toFixed(2)}s  /  ${record ? 'New best!' : `Best ${best.toFixed(2)}s`}`, 5)
+    particles.add(player.pos, course.color, 86, 9)
+    sound.melody(true)
+  }
+  trial = undefined
+}
+
 function play(dt: number) {
   const battle = zone.kind === 'arena' ? zone.fight : undefined
   const wasFlying = player.flying, wingsOpen = player.wingsOpen
   player.step(dt, input, space, !!battle)
   if (battle) combat(dt, battle)
+  if (zone.kind === 'street') activities(dt)
   if (wingsOpen && !player.wingsOpen) {
     particles.add(player.pos, mint, 16, 2)
     toast(complete(save) ? 'Wings ready' : 'Wings recharging', 1.5)
@@ -421,12 +556,16 @@ function play(dt: number) {
   camera.updateMatrixWorld()
   hero.root.visible = reach > 1.96
   hero.root.position.copy(player.pos)
-  hero.root.rotation.y = -(battle?.move?.yaw ?? player.face)
+  hero.root.rotation.set(0, -(battle?.move?.yaw ?? player.face), 0, 'YXZ')
   if (zone.kind === 'street') {
     const { x, z } = player.pos
-    const floor = ground(x, z)
-    const dx = ground(x + .5, z) - ground(x - .5, z)
-    const dz = ground(x, z + .5) - ground(x, z - .5)
+    const { u, v } = highwayCoordinates(player.pos)
+    const deck = Math.abs(u) < bridge.width / 2 && Math.abs(v) < bridge.halfSpan && player.pos.y > bridge.soffit
+    const floor = deck ? highwayHeight(v) - .11 : ground(x, z)
+    const dx = deck ? 0 : ground(x + .5, z) - ground(x - .5, z)
+    const dz = deck ? highwayHeight(v + .5) - highwayHeight(v - .5) : ground(x, z + .5) - ground(x, z - .5)
+    if (player.ride && player.grounded && player.pos.y < floor + .25)
+      hero.root.rotation.x = Math.atan(dx * Math.sin(player.face) - dz * Math.cos(player.face))
     shadow.visible = player.pos.y < floor + 3
     shadow.position.set(x, floor + .124, z)
     shadow.rotation.set(-halfPi - Math.atan(dz), 0, Math.atan(dx), 'ZXY')
@@ -437,7 +576,8 @@ function play(dt: number) {
     shadow.material.opacity = .83 / (1 + player.pos.y)
   }
   hero.buddy.visible = save.ducks === 7 && !battle
-  hero.animate(dt, elapsed, player, battle)
+  hero.hat.visible = save.hat && !battle
+  hero.animate(dt, elapsed, player, battle, elapsed < neighbors.danceUntil && player.grounded && !player.ride)
   if (zone.kind === 'room') rooms[zone.index].update(elapsed, !!(save.ducks & (1 << zone.index)))
   if (zone.kind === 'street') {
     const { x, z } = player.pos
@@ -446,10 +586,10 @@ function play(dt: number) {
       boundaryTime = elapsed + 5
     }
   }
-  if (player.dash || player.wingsOpen)
+  if (player.dash || player.wingsOpen || player.flip)
     particles.add(hero.root.localToWorld(new T.Vector3(0, 1.25, .47)), mint, 2, .9)
-  sound.ambience(elapsed, player.grounded ? player.speed : 0, zone.kind === 'street')
-  if (screen === 'play') updateHud(dt, elapsed, player, zone, save, camera)
+  sound.ambience(elapsed, player.grounded && !player.ride ? player.speed : 0, zone.kind === 'street')
+  if (screen === 'play') updateHud(dt, elapsed, player, zone, save, camera, trial)
 }
 
 function draw() {
@@ -460,24 +600,27 @@ function draw() {
 function frame(now: number) {
   const dt = clamp((now - last) / 1000, 0, .065)
   last = now
-  if (screen !== 'play' && screen !== 'title' && screen !== 'scenic') return
+  if (screen !== 'play' && screen !== 'title' && screen !== 'scenic' && screen !== 'chat') return
   elapsed += dt
-  const fov = screen === 'title' ? 47 : screen === 'scenic' ? viewfinder.shot.fov : 61 + (player.dash ? 8 : 0)
+  const fov = screen === 'title' || screen === 'chat' ? 47 : screen === 'scenic' ? viewfinder.shot.fov : 61 + (player.dash ? 8 : 0)
   if (camera.fov !== fov) {
     camera.fov = fov
     camera.updateProjectionMatrix()
   }
-  const scenic = screen !== 'play'
-  if (scenic) {
+  const scenic = screen === 'title' || screen === 'scenic'
+  if (scenic || chat) {
     shadow.visible = hero.root.visible = false
     if (screen === 'scenic') viewfinder.frame(camera, town.space)
-    else {
+    else if (screen === 'title') {
       const pan = Math.sin(elapsed * .118)
       camera.position.set(30 + pan * 1.48, ground(29, -36) + 5.22, -38.47)
       camera.lookAt(camera.aspect < 1.2 ? 15 : 22.4, 9.72, -19.5)
     }
   } else play(dt)
+  neighbors.update(elapsed, player, zone, save.dog, scenic, chat?.who)
+  if (chat) neighbors.portrait(camera, space, chat.who)
   if (zone.kind === 'street') {
+    markers(elapsed, trial)
     const surprise = town.update(elapsed, player.pos, save.cleared, camera.position, night, scenic)
     if (surprise) {
       toast('Secret picnic  /  The Little Bears say hi!', 3)

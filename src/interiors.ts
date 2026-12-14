@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { Scenery, coral, group, ink, ivory, mint, ring, sign } from './art.ts'
+import { Scenery, coral, donut, group, ink, ivory, mint, part, ring, sign } from './art.ts'
+import { chimes, woodin } from './corridor.ts'
 import { duck } from './hero.ts'
-import { sites, Space } from './map.ts'
+import { venues, Space } from './map.ts'
 
 function gym(root: T.Group, s: Scenery, space: Space) {
   for (let row = 0; row < 22; row++) {
@@ -106,11 +107,75 @@ function arcade(root: T.Group, s: Scenery, space: Space) {
   sign(root, '1 UP   /   2 UP', 0, 4.4, -10.49, 7.6, 1.71, '#1b123f', '#77ffe6')
 }
 
+function storyLab(root: T.Group, s: Scenery, space: Space) {
+  for (const side of [-1, 1]) for (const z of [-7, 0, 7]) {
+    const x = side * 7.9
+    const shelf = s.at(x, 0, z, -side * Math.PI / 2)
+    shelf.box(0x694633, 0, 1.69, -.5, 5.81, 3.47, .21)
+    for (let i = 0; i < 5; i++) {
+      shelf.box(0xeab16e, 0, .09 + i * .816, 0, 5.94, .15, 1.34)
+      if (i === 4) break
+      for (let j = 0; j < 22; j++) {
+        const h = .421 + ((i + j * 23) % 5) * .049
+        shelf.box(chimes[(j * 3 + i) % 7].color, (j - 10.5) * .251, .179 + i * .816 + h / 2, 0, .221, h, .89)
+      }
+    }
+    space.block(x, z, 1.34, 5.94, 3.47)
+  }
+  s.put('pillar', 0x1b506e, 0, .016, 0, 11.92, .034, 11.92)
+  for (const r of [2, 3.9, 5.68]) ring(root, 0xffd470, r, .04, 0, .052, 0, true)
+  for (const dir of [-1, 1]) {
+    s.put('ball', dir === 1 ? 0xef864f : 0x93c469, dir * 4.5, .38, .38, 2.4, 1.36, 2.57)
+    space.block(dir * 4.5, .38, 2.2, 2.36, 1)
+  }
+  sign(root, 'THE STORY LAB', 0, 3.87, -10.76, 10.48, 1.94, '#134660', '#ffde9e')
+  const solar = group(root, 0, 6.15, -2)
+  part(solar, 'ball', 0xffbd46, 0, 0, 0, 2.7, 2.7, 2.7, true)
+  const planets = chimes.slice(0, 4).map(({ color }, i) => {
+    const orbit = group(solar)
+    const r = 2.24 + i * 1.07
+    ring(orbit, 0x8997ee, r, .021, 0, 0, 0, true)
+    const body = group(orbit, r, 0, 0)
+    part(body, 'ball', color, 0, 0, 0, 1.05, 1.05, 1.05)
+    if (i === 2) ring(body, ivory, .76, .091, 0, 0, 0, true).rotation.x += .49
+    return orbit
+  })
+  return (t: number) => planets.forEach((p, i) => { p.rotation.y = i * 2.4 + t * .83 / (1 + i) })
+}
+
+function bakery(root: T.Group, s: Scenery, space: Space) {
+  s.box(0x2e7883, 0, .53, -4.65, 14.6, 1.06, 2.7)
+  s.box(ivory, 0, 1.1, -4.65, 14.79, .17, 2.78)
+  space.block(0, -4.65, 14.79, 2.78, 1.18)
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const color = i % 2 ? 0xffad47 : 0xf45d82
+      const x = side * 7.1, z = i * 2.57 - .41
+      s.put('pillar', color, x, .49, z, 1.35, .99, 1.35)
+      s.put('pillar', ivory, x, 1, z, 1.39, .092, 1.39)
+      space.block(x, z, 1.35, 1.35, 1.05)
+    }
+  }
+  for (let j = -8; j <= 8; j++) s.box(j % 2 ? ivory : 0xff688a, j * .94, 6.9, -9.5, .94, .27, 3)
+  sign(root, 'HOLE FOODS', 0, 4.84, -10.81, 11.93, 1.86, '#482943', '#ff99ac')
+  sign(root, 'TODAY: INVISIBLE DONUT HOLES', 0, 3.25, -10.81, 11.93, .97, '#482943')
+  const batch = Array.from({ length: 10 }, (_, i) => {
+    const bun = donut(root, i, 1.45, -4.56, .39)
+    bun.rotation.x = -Math.PI / 2
+    return bun
+  })
+  return (t: number) => batch.forEach((bun, i) => {
+    bun.position.x = (t * 1.65 + i * 1.36) % 13.6 - 6.8
+    bun.rotation.z = t + i
+  })
+}
+
 export function interior(scene: T.Scene, index: number) {
   const root = group(scene)
   const s = new Scenery(), space = new Space({ west: -9.78, east: 9.78, north: -10.72, south: 10.38 })
-  const { duck: spot, color } = sites[index]
-  const wall = [0x74a3a7, 0xc4704c, 0x2d2459][index]
+  const venue = venues[index]
+  const { color } = venue
+  const wall = [0x74a3a7, 0xc4704c, 0x2d2459, 0x32597e, 0xcd786e][index]
   s.box(index === 2 ? ink : 0x986147, 0, -.11, 0, 20.5, .21, 22.5)
   s.box(index === 2 ? ink : 0x394064, 0, 8.62, 0, 20.5, .31, 22.5)
   for (const side of [-1, 1]) {
@@ -129,6 +194,13 @@ export function interior(scene: T.Scene, index: number) {
   s.box(index === 2 ? 0x272747 : 0x376980, 0, 1.86, 10.61, 3.75, 3.72, .09)
   s.box(ink, 0, 1.9, 10.49, .13, 3.8, .14)
   sign(root, 'TO THE STREET', 0, 4.57, 10.74, 4.73, .92, '#101b38', color, Math.PI)
+  root.visible = false
+  if (!('duck' in venue)) {
+    const update = venue === woodin ? storyLab(root, s, space) : bakery(root, s, space)
+    s.build(root)
+    return { root, space, update }
+  }
+  const spot = venue.duck
   const furnish = [gym, cafe, arcade][index]
   furnish(root, s, space)
   s.build(root)
@@ -138,7 +210,6 @@ export function interior(scene: T.Scene, index: number) {
   const lamp = new T.PointLight(color, 21, 5.5)
   lamp.position.set(spot.x, 1.36, spot.z)
   root.add(lamp)
-  root.visible = false
   return {
     root, space,
     update(t: number, found: boolean) {

@@ -155,6 +155,27 @@ export function ring(parent: T.Object3D, color: Paint, radius: number, width: nu
   return torus
 }
 
+export function donut(parent: T.Object3D, x: number, y: number, z: number, size: number) {
+  const root = group(parent, x, y, z)
+  root.scale.setScalar(size)
+  for (const icing of [false, true]) {
+    const layer = new T.Mesh(new T.TorusGeometry(1, icing ? .45 : .48, 12, 40),
+      new T.MeshStandardMaterial({ color: icing ? 0xff6196 : 0xe28838, roughness: icing ? .32 : .76 }))
+    layer.position.z = icing ? .18 : 0
+    layer.castShadow = true
+    root.add(layer)
+  }
+  const sugar = new Scenery()
+  for (let i = 0; i < 32; i++) {
+    const r = 1 + Math.sin(i * 2.7) * .22
+    const a = sugar.at(0, 0, 0, 0, 0, i * tau / 32)
+    a.put('box', [ivory, mint, 0xffcc33, 0x8635b3][i % 4], r, 0, .18 + Math.sqrt(.21 - (r - 1) ** 2),
+      .16, .063, .056, 0, 0, i * 1.4, true)
+  }
+  sugar.build(root)
+  return root
+}
+
 let soft: T.CanvasTexture
 export function gradient() {
   if (!soft) {

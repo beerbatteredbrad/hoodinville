@@ -1,9 +1,12 @@
 import { PerspectiveCamera, Vector3, MathUtils } from 'three'
 import { arenaRadius } from './battle.ts'
-import { clamp, type Point, type Space } from './map.ts'
+import { chimes } from './corridor.ts'
+import { clamp, distance, type Point, type Space } from './map.ts'
+import { glideGravity, type Ride } from './rides.ts'
 
 export const dashCooldown = 1.45
 export const flightDuration = 25
+const rideSpeed = { bike: [20, 30], board: [10, 17], glider: [20, 26] }
 
 interface Input {
   has(code: string): boolean
@@ -21,8 +24,11 @@ export class Runner {
   flying = false
   gliding = false
   flightLeft = flightDuration
+  ride?: Ride
+  flip = 0
   private endless = false
   private jumps = 0
+  private lastNote = -1
   grounded = true
 
   get speed() { return Math.hypot(this.velocity.x, this.velocity.z) }
@@ -37,14 +43,45 @@ export class Runner {
     this.flying = this.gliding = this.endless = false
     this.flightLeft = flightDuration
     this.grounded = true
-    this.dash = this.cooldown = this.jumps = 0
+    this.ride = undefined
+    this.lastNote = -1
+    this.dash = this.cooldown = this.jumps = this.flip = 0
+  }
+
+  mount(ride?: Ride) {
+    this.ride = ride
+    this.dash = this.flip = 0
+    this.flying = this.gliding = this.endless = false
+    if (ride === 'glider') {
+      this.velocity.y = this.grounded ? 23 : Math.max(-3, this.velocity.y)
+      this.grounded = false
+      this.pitch = -.27
+    } else if (ride) {
+      this.pitch = -.19
+      if (this.speed < .25) this.face = this.yaw - .8
+    }
+  }
+
+  playNote() {
+    const note = chimes.findIndex(p => distance(this.pos, p) < 2.08)
+    if (note < 0) this.lastNote = -1
+    else if (this.grounded && note !== this.lastNote) {
+      this.lastNote = note
+      this.dash = 0
+      this.grounded = false
+      this.jumps = 1
+      this.velocity.y = 12
+      return note
+    }
   }
 
   jump() {
     if (this.wingsOpen || this.jumps >= 2 || this.dash > 0) return false
+    if (this.ride && !this.grounded) return false
+    if (this.ride === 'board') this.flip = 1
     this.jumps++
     this.grounded = false
-    this.velocity.y = this.jumps === 1 ? 8.7 : 8.1
+    this.velocity.y = this.flip ? 10.1 : this.jumps === 1 ? 8.7 : 8.1
     return true
   }
 
@@ -55,6 +92,8 @@ export class Runner {
       this.velocity.y = Math.min(0, this.velocity.y)
     } else {
       if (!endless && !this.wingsReady) return false
+      this.ride = undefined
+      this.flip = 0
       this.endless = endless
       this.flying = true
       this.gliding = false
@@ -74,7 +113,8 @@ export class Runner {
       r = stick.right
     }
     const sprint = !!stick || keys.has('ShiftLeft') || keys.has('ShiftRight')
-    const speed = this.flying ? (sprint ? 24 : 15) : sprint ? 12.4 : 6.7
+    const speed = this.ride ? rideSpeed[this.ride][sprint ? 1 : 0] : this.flying ? (sprint ? 24 : 15) : sprint ? 12.4 : 6.7
+    if (this.ride === 'glider' && !f && !r) f = 14 / speed
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw)
     return new Vector3(s * f + c * r, 0, s * r - c * f).clampLength(0, 1).multiplyScalar(speed)
   }
@@ -85,7 +125,8 @@ export class Runner {
     this.cooldown = dashCooldown
     const dir = this.movement(keys).normalize()
     if (!dir.lengthSq()) dir.set(Math.sin(this.yaw), 0, -Math.cos(this.yaw))
-    this.velocity.copy(dir).multiplyScalar(30)
+    const lift = this.ride === 'glider' ? this.velocity.y : 0
+    this.velocity.copy(dir).multiplyScalar(this.ride === 'bike' ? 39 : 30).setY(lift)
     return true
   }
 
@@ -100,11 +141,18 @@ export class Runner {
     this.pitch = clamp(this.pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * dt * 1.4, -.85, .68)
     this.dash = Math.max(0, this.dash - dt)
     this.cooldown = Math.max(0, this.cooldown - dt)
+    this.flip = Math.max(0, this.flip - dt / .7)
     const v = this.velocity
     if (!this.dash) {
       const dir = this.movement(keys)
-      v.x = MathUtils.damp(v.x, dir.x, 18, dt)
-      v.z = MathUtils.damp(v.z, dir.z, 18, dt)
+      const grip = this.ride === 'board' ? (dir.lengthSq() ? 8 : 2.8) : this.ride ? 5.5 : 18
+      v.x = MathUtils.damp(v.x, dir.x, grip, dt)
+      v.z = MathUtils.damp(v.z, dir.z, grip, dt)
+    }
+    if (this.ride === 'glider') {
+      const sink = keys.has('Space') ? -1.15 : -2.65
+      v.y = v.y > 0 ? v.y - glideGravity * dt : MathUtils.damp(v.y, sink, 5, dt)
+    } else if (!this.dash) {
       if (this.flying) {
         const climb = Number(keys.has('Space')) - Number(keys.has('KeyC'))
         v.y = MathUtils.damp(v.y, 12 * climb, 6, dt)
@@ -132,8 +180,9 @@ export class Runner {
       if (v.y <= 0 && (followSlope || p.y <= floor + (this.grounded ? .26 : 0))) {
         p.y = floor
         this.flying = this.gliding = false
+        if (this.ride === 'glider') this.ride = undefined
         this.grounded = true
-        this.jumps = v.y = 0
+        this.jumps = v.y = this.flip = 0
       } else {
         p.y = Math.max(floor, p.y)
         this.grounded = false
@@ -144,9 +193,10 @@ export class Runner {
   camera(camera: PerspectiveCamera, space: Space, zone: 'street' | 'room' | 'arena') {
     const anchor = this.pos.clone()
     const street = zone === 'street', fighting = zone === 'arena'
-    anchor.y += this.wingsOpen ? 2.07 : street ? 1.76 : 1.49
+    const kite = this.ride === 'glider'
+    anchor.y += kite ? 2.39 : this.wingsOpen ? 2.07 : street ? 1.76 : 1.49
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw)
-    const reach = this.wingsOpen ? 6.75 : fighting ? 5.88 : street ? 4.8 : 4.06
+    const reach = kite ? 8.7 : this.wingsOpen ? 6.75 : this.ride ? 5.95 : fighting ? 5.88 : street ? 4.8 : 4.06
     const shoulder = fighting ? .46 : .61
     const back = reach * Math.cos(this.pitch)
     camera.position.set(c * shoulder - s * back, -Math.sin(this.pitch) * reach, s * shoulder + c * back).add(anchor)

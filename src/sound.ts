@@ -53,6 +53,19 @@ export class Sound {
   impact() { this.tone(138, 44, .35, .41, 'sawtooth') }
   pop() { this.tone(460, 85, .21, .34); this.tone(1319, 1976, .19, .14, 'sine', .04) }
   click() { this.tone(523, 880, .12, .26) }
+  note(index: number) {
+    const hz = [392, 440, 493.88, 523.25, 587.33, 659.26, 739.99, 784][index]
+    this.tone(hz, hz, .96, .49, 'triangle')
+    this.tone(hz * 2, hz * 2, .56, .21)
+  }
+  bark() {
+    this.tone(291, 116, .19, .31, 'sawtooth')
+    this.tone(407, 174, .2, .19, 'sawtooth', .22)
+  }
+  bell() {
+    this.tone(1397, 1397, .68, .23)
+    this.tone(1760, 1760, .81, .22, 'sine', .11)
+  }
   quack() {
     this.tone(493, 279, .22, .28, 'square')
     this.tone(559, 278, .18, .25, 'square', .15)
