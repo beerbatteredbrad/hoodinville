@@ -77,13 +77,13 @@ export function show(screen: Screen, zone: Zone, player: Runner, save: Progress)
   nextChart = 0
   if (playing || title || scenic) return
   const back = button('back', 'Back', 'primary')
-  if (screen === 'guide') page('Pineshift', 'Field guide', guide, back)
+  if (screen === 'guide') page('HoodinVille', 'Field guide', guide, back)
   if (screen === 'reset') page('Local progress', 'New adventure?',
     '<p>Reset all sky gates, rescued ducks and rewards on this device.</p>',
     button('confirm', 'Reset progress', 'primary') + button('back', 'Keep playing'))
   if (screen === 'pause') {
     const extra = zone.kind === 'street' ? button('map', 'Travel map') : button('leave', 'Back to street')
-    page('Pineshift', 'Paused', '<p>Press Esc to resume, or open the field guide for controls.</p>',
+    page('HoodinVille', 'Paused', '<p>Press Esc to resume, or open the field guide for controls.</p>',
       button('resume', 'Resume', 'primary') + extra + button('guide', 'Field guide') +
       button('home', 'Title screen') + button('reset', 'Start over', 'text'))
   }

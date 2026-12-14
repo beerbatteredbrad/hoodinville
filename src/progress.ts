@@ -6,6 +6,7 @@ export const collected = (s: Progress, spot: Spot) => !!((spot.gate ? s.cleared 
 export const count = (mask: number) => sites.filter((_, i) => mask & (1 << i)).length
 export const fresh = (): Progress => ({ cleared: 0, ducks: 0, muted: false })
 
+// Keep saves made before the HoodinVille rename.
 const key = 'pineshift-v1'
 
 export function load(): Progress {
@@ -14,7 +15,7 @@ export function load(): Progress {
   const s = JSON.parse(data)
   const valid = (n: number) => Number.isInteger(n) && n >= 0 && n <= 7
   if (!s || !valid(s.cleared) || !valid(s.ducks) || typeof s.muted !== 'boolean') {
-    throw new Error('Invalid Pineshift progress')
+    throw new Error('Invalid HoodinVille progress')
   }
   return { cleared: s.cleared, ducks: s.ducks, muted: s.muted }
 }

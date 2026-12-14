@@ -13,7 +13,7 @@ try {
     maps.set(name, map)
   }))
 } catch (error) {
-  document.getElementById('loading')!.textContent = 'Could not load the neighborhood artwork. Reopen Pineshift in a browser with WebP support.'
+  document.getElementById('loading')!.textContent = 'Could not load the neighborhood artwork. Reopen HoodinVille in a browser with WebP support.'
   throw error
 }
 

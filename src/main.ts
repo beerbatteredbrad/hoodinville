@@ -20,7 +20,7 @@ const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(60, 1, .055, 710)
 const context = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' })
 if (!context) {
-  el('loading').textContent = 'Pineshift needs WebGL 2. Enable graphics acceleration in your browser and reopen the game.'
+  el('loading').textContent = 'HoodinVille needs WebGL 2. Enable graphics acceleration in your browser and reopen the game.'
   throw new Error('WebGL 2 unavailable')
 }
 const renderer = new T.WebGLRenderer({ canvas, context, antialias: true })
