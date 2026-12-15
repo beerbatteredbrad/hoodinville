@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PerspectiveCamera, Vector3 } from 'three'
+import { activities, FreeThrow, nearbyActivity } from '../src/activities.ts'
 import { arenaStart, Battle } from '../src/battle.ts'
 import { bridgeCollision, chimes, highwayHeight, onHighway, ramp, woodin } from '../src/corridor.ts'
-import { bearing, bounds, circuit, curbAccess, distance, ground, pavement, rotary, sites, Space, start, streets, turnaround, venues } from '../src/map.ts'
+import { Duel } from '../src/duel.ts'
+import { bearing, bounds, circuit, curbAccess, distance, ground, pavement, portals, rotary, sites, Space, start, streets, turnaround, venues } from '../src/map.ts'
 import { flightDuration, Runner } from '../src/motion.ts'
-import { nearby } from '../src/neighbors.ts'
-import { complete, load, store } from '../src/progress.ts'
+import { conversation, nearby, neighbors } from '../src/neighbors.ts'
+import { collected, complete, load, store } from '../src/progress.ts'
 import { rides, TimeTrial } from '../src/rides.ts'
 import { Viewfinder } from '../src/views.ts'
 
@@ -70,6 +72,38 @@ test('flight accepts a held altitude control while steering, then releases both'
   input.clear()
   for (let i = 0; i < 30; i++) player.step(.05, input, space, false)
   assert.ok(player.flying && Math.abs(player.velocity.y) < .01)
+})
+
+test('vertical arrows control altitude through a dash, reverse immediately and leave the camera alone', () => {
+  const p = new Runner(), space = new Space(bounds, () => 12)
+  const up = new Set(['ArrowUp', 'KeyW']), down = new Set(['ArrowDown'])
+  p.moveTo(start, 0, space)
+  const pitch = p.pitch
+  p.toggleFlight(false)
+  p.burst(up)
+  for (let i = 0; i < 4; i++) p.step(.05, up, space, false)
+  assert.ok(p.altitude > 3 && p.pos.z < start.z - 5)
+  for (let i = 0; i < 20; i++) p.step(.05, up, space, false)
+  const height = p.altitude
+  p.step(.05, down, space, false)
+  assert.ok(p.altitude < height)
+  for (let i = 0; i < 20; i++) p.step(.05, new Set(), space, false)
+  assert.ok(p.flying && Math.abs(p.velocity.y) < .01)
+  assert.equal(p.pitch, pitch)
+  for (let i = 0; i < 25; i++) p.step(.05, down, space, false)
+  assert.ok(p.grounded && !p.altitude)
+})
+
+test('a hang glider can regain altitude after a dive without consuming wing charge', () => {
+  const p = new Runner(), space = new Space(bounds)
+  p.moveTo(start, 0, space)
+  p.mount('glider')
+  for (let i = 0; i < 30; i++) p.step(.05, new Set(), space, false)
+  const peak = p.altitude
+  for (let i = 0; i < 6; i++) p.step(.05, new Set(['KeyC']), space, false)
+  assert.ok(p.altitude < peak - 3)
+  for (let i = 0; i < 18; i++) p.step(.05, new Set(['Space']), space, false)
+  assert.ok(p.altitude > peak && p.flightLeft === flightDuration)
 })
 
 test('driveways meet the near curb on both sides of the turnaround and the starting straight', () => {
@@ -190,6 +224,57 @@ test('neighbors cannot be reached through the bridge deck, between rooms or afte
   assert.equal(nearby(street(22, -35), undefined, true), undefined)
 })
 
+test('the Rotary crew can still lend the board and route a player to a duel; the gym teen offers practice', () => {
+  const options = kind => {
+    const who = neighbors.find(n => n.kind === kind)
+    const pos = new Vector3(who.x, who.room === undefined ? ground(who.x, who.z) : 0, who.z)
+    assert.equal(nearby(pos, who.room, false), who)
+    return conversation(who, {}).choices.map(c => c.effect)
+  }
+  assert.ok(options('skater').some(e => e.ride === 'board' && !e.trial))
+  assert.ok(options('filmer').includes('rail'))
+  assert.ok(options('hooper').includes('hoops'))
+})
+
+test('free throws fly through either court rim on a green release and miss to the side otherwise', () => {
+  for (const court of activities.filter(p => p.use === 'hoops')) {
+    const from = new Vector3(court.x, court.room === undefined ? ground(court.x, court.z) : 0, court.z)
+    assert.equal(nearbyActivity(from, court.room), court)
+    assert.notEqual(nearbyActivity(from, 1), court)
+    const ball = new Vector3()
+    for (const time of [0, .36]) {
+      const shot = new FreeThrow(from, court, time)
+      shot.position(time + .44, ball)
+      assert.ok(ball.y > court.rim.y)
+      shot.position(time + .87, ball)
+      assert.equal(shot.swish, time === 0)
+      assert.equal(distance(ball, court.rim) < .3, shot.swish)
+    }
+  }
+  const box = activities.find(p => p.use === 'jam' && p.x > 240)
+  assert.equal(nearbyActivity(new Vector3(box.x, highwayHeight(0), box.z)), undefined)
+})
+
+test('the latte boosts running and jumping temporarily, without speeding up a ride', () => {
+  const p = new Runner(), space = new Space(bounds)
+  const forward = new Set(['KeyW'])
+  p.moveTo(start, 0, space)
+  for (let i = 0; i < 20; i++) p.step(.05, forward, space, false)
+  const running = p.speed
+  p.rush = 4
+  for (let i = 0; i < 20; i++) p.step(.05, forward, space, false)
+  assert.ok(p.speed > running * 1.4)
+  p.jump()
+  const jump = p.velocity.y
+  p.mount('board')
+  for (let i = 0; i < 32; i++) p.step(.05, forward, space, false)
+  const riding = p.speed
+  for (let i = 0; i < 32; i++) p.step(.05, forward, space, false)
+  assert.ok(!p.rush && Math.abs(p.speed - riding) < .01)
+  p.mount()
+  assert.ok(p.jump() && p.velocity.y < jump)
+})
+
 test('musical steps bounce once per visit, not every time the runner lands in place', () => {
   const p = new Runner(), space = new Space(bounds, ground)
   p.moveTo(chimes[0], Math.PI / 2, space)
@@ -276,10 +361,13 @@ test('old saves keep unlimited wings and accept new rewards and validated ride t
   } })
   const save = load()
   assert.ok(complete(save) && save.muted && !save.hat)
-  save.hat = save.dog = true
+  assert.ok(portals.every(p => !collected(save, p)))
+  save.duels = 1 << portals[1].index
+  save.hat = save.dog = save.pixels = true
   save.best.board = 12.34
   store(save)
   assert.deepEqual(load(), save)
+  assert.ok(complete(load()) && collected(load(), portals[1]) && !collected(load(), portals[0]))
   save.best.bike = -1
   store(save)
   assert.throws(load, /Invalid bike time/)
@@ -450,4 +538,56 @@ test('intermission wipes lingering hazards and restores shields before the Storm
   assert.ok(boss && !battle.cleared)
   battle.drones.forEach(d => { d.hp = 0 })
   assert.ok(battle.cleared)
+})
+
+const stand = { axis: 0, low: false, guard: false }
+function faceOff(roll) {
+  const duel = new Duel(0, () => roll)
+  while (duel.phase === 'ready') duel.step(.05, stand)
+  duel.player.x = -.65
+  duel.rival.x = .65
+  return duel
+}
+
+test('a timed three-hit string interrupts a windup and connects only once per strike', () => {
+  const duel = faceOff(.35), hits = []
+  for (let frame = 0; frame < 60; frame++) {
+    if (frame === 0 || frame === 16) duel.request('punch')
+    if (frame === 32) duel.request('kick')
+    hits.push(...duel.step(1 / 60, stand))
+    if (frame === 4) assert.equal(duel.rival.hp, 100)
+  }
+  assert.deepEqual(hits.map(h => h.kind), ['jab', 'cross', 'kick'])
+  assert.equal(duel.rival.hits, 3)
+  assert.ok(duel.rival.x > .65 && duel.player.hp === 100)
+})
+
+test('ducking avoids jabs, sweeps need low guard, and equal startup trades fairly', () => {
+  function exchange(roll, low, guard, punch = false) {
+    const duel = faceOff(roll)
+    if (punch) duel.request('punch')
+    for (let i = 0; i < 9; i++) duel.step(.05, { ...stand, low, guard })
+    return duel
+  }
+  assert.equal(exchange(.5, true, false).player.hp, 100)
+  assert.ok(exchange(.16, false, true).player.hp < 100)
+  assert.equal(exchange(.16, true, true).player.hp, 100)
+  const trade = exchange(.5, false, false, true)
+  assert.ok(trade.player.hp < 100 && trade.player.hp === trade.rival.hp)
+})
+
+test('a timed round resets both fighters, then an idle runner loses the match, not the first round', () => {
+  const duel = faceOff(.35)
+  duel.rival.hp = 70
+  duel.seconds = .03
+  duel.step(.05, stand)
+  assert.equal(duel.wins, 1)
+  assert.equal(duel.result, undefined)
+  while (duel.phase === 'end') duel.step(.05, stand)
+  assert.equal(duel.rival.hp, 100)
+  assert.ok(duel.seconds > 0 && duel.rival.x > 1)
+  for (let i = 0; i < 2000 && !duel.result; i++) duel.step(.05, stand)
+  assert.equal(duel.result, 'loss')
+  assert.equal(duel.round, 3)
+  assert.equal(duel.losses, 2)
 })

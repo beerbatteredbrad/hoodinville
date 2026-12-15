@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { contactShadow, coral, donut, group, halfPi, ink, ivory, mint, part, ring, Scenery, tau } from './art.ts'
+import { activities, type Activity, type FreeThrow } from './activities.ts'
+import { contactShadow, coral, donut, glow, group, halfPi, ink, ivory, mint, part, ring, Scenery, tau } from './art.ts'
 import type { Zone } from './charts.ts'
 import { bicycle, glider, skateboard } from './gear.ts'
 import { clamp, distance, ground, type Space } from './map.ts'
@@ -8,6 +9,14 @@ import { neighbors, type Neighbor } from './neighbors.ts'
 
 const honey = 0xffb533
 const cream = 0xffe7ae
+
+function basketball(parent: T.Object3D) {
+  const ball = group(parent)
+  part(ball, 'ball', 0xd56623, 0, 0, 0, .54, .54, .54)
+  ring(ball, ink, .27, .011, 0, 0, 0, true)
+  ring(ball, ink, .27, .011).rotation.y = halfPi
+  return ball
+}
 
 function speechBubble() {
   const canvas = document.createElement('canvas')
@@ -32,12 +41,20 @@ function speechBubble() {
   return new T.SpriteMaterial({ map, transparent: true, depthWrite: false })
 }
 
-function person(root: T.Group, kind: Neighbor['kind']) {
+const outfits = {
+  mechanic: [0x138e89, coral, 0xf5af79, 0x662d23],
+  skater: [0x7135bf, 0xa6ef50, 0xc67245, 0x422033],
+  filmer: [0x24395d, 0xff8ab1, 0xf4a172, 0x402133],
+  student: [0xffb131, 0x266197, 0x965037, 0x26152d],
+  hooper: [0x156353, ivory, 0xbc6943, 0x301935],
+  dj: [0x984ebe, mint, 0xf5b17d, 0x663823],
+  pilot: [0x286cc1, honey, 0xa5573c, 0x291e33],
+  baker: [0xd94569, ivory, 0xf4a172, 0x713f33],
+}
+
+function person(root: T.Group, kind: keyof typeof outfits) {
   const baker = kind === 'baker', pilot = kind === 'pilot', skater = kind === 'skater'
-  const shirt = baker ? 0xd94569 : pilot ? 0x286cc1 : skater ? 0x7135bf : 0x138e89
-  const trim = baker ? ivory : pilot ? honey : skater ? 0xa6ef50 : coral
-  const skin = baker ? 0xf4a172 : skater ? 0xc67245 : pilot ? 0xa5573c : 0xf5af79
-  const hair = pilot ? 0x291e33 : skater ? 0x422033 : baker ? 0x713f33 : 0x662d23
+  const [shirt, trim, skin, hair] = outfits[kind]
   const head = group(root, 0, 1.62)
   const suit = new Scenery()
   suit.put('round', ink, 0, .67, 0, .58, .32, .429)
@@ -57,6 +74,16 @@ function person(root: T.Group, kind: Neighbor['kind']) {
     part(arm, 'ball', skin, 0, -.572, .015, .253, .261, .273)
     return arm
   })
+  if (kind === 'student') {
+    suit.put('round', trim, 0, 1.04, -.32, .72, .74, .42)
+    for (const side of [-1, 1]) suit.put('round', trim, side * .253, 1.14, .225, .084, .52, .11)
+  } else if (kind === 'filmer') {
+    part(arms[0], 'round', ink, 0, -.69, .12, .42, .056, .24)
+    part(arms[0], 'ball', mint, -.128, -.72, .166, .073, .04, .073, true)
+  } else if (kind === 'hooper') {
+    basketball(arms[0]).position.set(0, -.64, .22)
+    for (const side of [-1, 1]) suit.box(trim, side * .064, .94, .28, .055, .146, .022)
+  }
   suit.build(root)
   const face = new Scenery()
   face.put('round', skin, 0, 0, 0, .693, .632, .623)
@@ -80,6 +107,13 @@ function person(root: T.Group, kind: Neighbor['kind']) {
     for (let i = -1; i <= 1; i++) face.put('ball', ivory, i * .279, .566 - Math.abs(i) * .064, 0, .521, .497, .79)
     const pastry = donut(arms[0], 0, -.624, .171, .181)
     pastry.rotation.y = -.33
+  } else if (kind === 'hooper' || kind === 'dj') {
+    face.put('ball', hair, 0, .28, 0, .84, .47, .77)
+    face.put('round', trim, 0, .22, 0, .843, .099, .765)
+    if (kind === 'dj') for (const d of [-1, 1]) {
+      face.put('pillar', ink, d * .403, .01, 0, .39, .162, .39, 0, 0, halfPi)
+      face.put('pillar', trim, d * .481, .01, 0, .265, .049, .265, 0, 0, halfPi)
+    }
   } else {
     face.put('ball', trim, 0, .219, -.026, .878, .554, .879)
     face.put('round', ink, 0, .233, skater ? -.342 : .342, .74, .082, .494)
@@ -91,7 +125,8 @@ function person(root: T.Group, kind: Neighbor['kind']) {
   face.build(head)
   return (t: number, close: boolean, dancing: boolean) => {
     head.rotation.z = .069 * Math.sin(t * 2.3) + (close ? .078 : 0)
-    arms[0].rotation.set(baker ? -1.23 : -.22, 0, dancing ? -2 + .54 * Math.cos(t * 8) : -.21)
+    const lift = kind === 'filmer' ? -1.93 : kind === 'hooper' ? -.88 : baker ? -1.23 : -.22
+    arms[0].rotation.set(lift, 0, dancing ? -2 + .54 * Math.cos(t * 8) : -.21)
     arms[1].rotation.z = close || dancing ? 2.37 + .413 * Math.sin(8 * t) : .18
   }
 }
@@ -189,6 +224,86 @@ function castMember(parent: T.Object3D, who: Neighbor, bubble: T.SpriteMaterial)
   return { who, root, model, height, y, marker, board, animate }
 }
 
+export class Playthings {
+  private stations: ReturnType<Playthings['station']>[]
+  private ball: T.Group
+  shot?: FreeThrow
+  streak = 0
+
+  constructor(scene: T.Scene) {
+    this.stations = activities.map(p => this.station(scene, p))
+    this.ball = basketball(scene)
+  }
+
+  private station(scene: T.Scene, item: Activity) {
+    const { x, z, use } = item
+    const root = group(scene, x, item.room === undefined ? ground(x, z) + .11 : .03, z)
+    const high = use === 'coffee' || use === 'arcade'
+    const marker = part(root, 'crystal', mint, 0, 0, 0, .31, .48, .31, true)
+    glow(marker, mint, 4)
+    const base = high ? 1.37 : .05
+    const pulse = ring(root, mint, high ? .39 : 1.19, .028, 0, base, 0, true)
+    const prop = group(root)
+    if (use === 'hoops') {
+      basketball(prop)
+      prop.position.y = .6
+    } else if (use === 'bounce') {
+      part(root, 'pillar', ink, 0, .043, 0, 2.47, .14, 2.47)
+      donut(prop, 0, 0, 0, .77).rotation.x = -halfPi
+      pulse.position.y = .22
+    } else if (use === 'jam') {
+      prop.rotation.y = -.35
+      part(prop, 'round', ink, 0, .61, 0, 1.82, 1.08, .63)
+      part(prop, 'round', honey, 0, 1.19, 0, .89, .24, .16)
+      for (const side of [-1, 1]) {
+        part(prop, 'pillar', 0x412351, side * .48, .56, .32, .68, .073, .68).rotation.x = halfPi
+        ring(prop, mint, .31, .036, side * .48, .56, .38)
+        part(prop, 'ball', coral, side * .48, .56, .35, .29, .29, .15, true)
+      }
+      for (let n = -4; n <= 4; n++) part(prop, 'box', n % 2 ? honey : mint, n * .158, 1, .32, .113, .074, .07, true)
+    } else if (use === 'coffee') {
+      prop.position.y = base + .33
+      part(prop, 'taper', ivory, 0, 0, 0, .49, .66, .49).rotation.x = Math.PI
+      part(prop, 'pillar', coral, 0, 0, 0, .47, .24, .47)
+      part(prop, 'pillar', ink, 0, .34, 0, .56, .086, .56)
+      part(prop, 'crystal', mint, 0, 0, .235, .21, .21, .045, true)
+    } else {
+      for (let i = -2; i <= 2; i++)
+        part(prop, 'box', i % 2 ? honey : mint, i * .19, 2.78, .027, .16, .16, .071, true)
+    }
+    return { root, prop, marker, pulse, item, base }
+  }
+
+  update(t: number, player: Runner, zone: Zone, scenic: boolean, dancing: boolean) {
+    const room = zone.kind === 'room' ? zone.index : undefined
+    for (const { item, root, prop, marker, pulse, base } of this.stations) {
+      const d = distance(player.pos, item)
+      root.visible = !scenic && !('fight' in zone) && item.room === room && d < 65
+      if (!root.visible) continue
+      const party = item.use === 'jam' && dancing && d < 12
+      marker.visible = d > 1.65
+      marker.position.y = base + 1.92 + .17 * Math.sin(3.4 * t)
+      marker.rotation.y = 3 * t
+      pulse.scale.setScalar(party ? 1 + (t * 4) % 3 : 1 + .064 * Math.cos(t * 4))
+      if (item.use === 'hoops') {
+        prop.visible = this.shot?.rim !== item.rim
+        prop.position.y = .31 + .56 * Math.abs(Math.sin(3.36 * t))
+      } else if (item.use === 'bounce') {
+        prop.rotation.y = t
+        prop.position.y = .48 + .046 * Math.sin(4 * t)
+      } else if (item.use === 'jam') prop.scale.y = party ? 1 + .2 * Math.sin(13 * t) : 1
+    }
+    this.ball.visible = !!this.shot
+    if (!this.shot) return
+    this.ball.rotation.x = -9 * t
+    if (this.shot.position(t, this.ball.position) < 1.21) return
+    const result = this.shot
+    this.shot = undefined
+    this.streak = result.swish ? this.streak + 1 : 0
+    return result
+  }
+}
+
 export class Neighbors {
   private cast: ReturnType<typeof castMember>[]
   danceUntil = 0
@@ -205,7 +320,7 @@ export class Neighbors {
     for (const { who, root, model, marker, board, animate, height, y } of this.cast) {
       const buddy = !!board && follow
       const d = distance(who, p)
-      root.visible = !scenic && zone.kind !== 'arena' && room === who.room && (buddy || d < 89)
+      root.visible = !scenic && !('fight' in zone) && room === who.room && (buddy || d < 89)
       if (!root.visible) continue
       if (board) board.visible = buddy
       if (buddy) {

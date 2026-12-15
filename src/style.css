@@ -103,6 +103,11 @@ kbd { display: inline-block; color: var(--navy); background: var(--paper); min-w
 #actions > button { position: relative; border-bottom: 3px solid var(--accent, var(--aqua)) }
 #actions svg, #actions small:empty { display: none }
 #hud:not([data-zone="arena"]) :is(#combo,#gauntlet,#vortex,#nova) { display: none }
+#hud:not([data-zone="duel"]) :is(#versus,#guard,#punch,#kick),
+#hud[data-zone="duel"] :is(.location,#scanner,#dash,#descend,#rides,#flight,#target,#interaction,#toast,#life,#enemy) { display: none }
+#guard { --accent: #9acfff }
+#punch { --accent: var(--amber) }
+#kick { --accent: #ff9081 }
 #rides, #gauntlet { --accent: var(--amber) }
 #vortex { --accent: #d7a9ff }
 #nova { --accent: #8adfff }
@@ -124,6 +129,14 @@ kbd { display: inline-block; color: var(--navy); background: var(--paper); min-w
 #target b { width: 1.35em; height: 1.35em; border: .26em solid var(--marker); transform: rotate(45deg); background: var(--navy); box-shadow: 0 1px 7px #1724427d }
 #interaction { top: 75%; left: 50%; font-size: 1.04em; box-shadow: inset 0 -3px var(--amber) }
 #interaction kbd { background: var(--amber) }
+.timing {
+  display: block; position: relative; margin: .63em .39em .32em; height: .73em; border-radius: .3em;
+  background: linear-gradient(90deg,#364561 36%,#32e380 36% 64%,#364561 64%);
+}
+.timing::after {
+  content: ""; position: absolute; inset: -.29em auto -.29em var(--needle); width: .29em;
+  transform: translateX(-50%); background: white; box-shadow: 0 0 3px #0c1934;
+}
 #toast { left: 50%; top: 18%; width: max-content; max-width: 75vw; white-space: normal; background: #122843ea; color: var(--aqua); padding: .87em 1.5em; font-size: 1.1em }
 @media(min-width: 961px) {
   #hud[data-zone="arena"] #toast { top: 8%; max-width: 48vw }
@@ -137,6 +150,33 @@ progress { width: 100%; height: .73em; display: block; border: 0; background: #2
 progress::-webkit-progress-bar { background: #43516c }
 progress::-webkit-progress-value { background: var(--aqua) }
 #enemy progress::-webkit-progress-value { background: #ff955f }
+#versus {
+  position: absolute; top: var(--pad); left: 7%; right: 7%; display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: start;
+  font: 900 italic clamp(13px,2.2vmin,26px)/1 "Arial Black",system-ui,sans-serif;
+  text-transform: uppercase; filter: drop-shadow(0 4px 7px #06133277);
+}
+.corner { padding: .54em .86em .63em; background: linear-gradient(115deg,#071532ed,#1d2b47ed); position: relative }
+.corner div { display: flex; align-items: center; gap: .51em }
+.corner b { margin-right: auto; color: var(--aqua) }
+.corner i { width: .58em; height: .58em; background: #405372; transform: rotate(45deg); border: 1px solid #c6d7ed }
+.corner i.lit { background: var(--amber); box-shadow: 0 0 9px var(--amber) }
+.corner progress { height: .86em; margin-top: .36em }
+.corner span { position: absolute; top: 112%; color: var(--paper); font-size: .87em; background: #0e1b36d9; padding: .34em .7em }
+.corner span:empty { display: none }
+#runner span { left: 0 }
+#rival span { right: 0 }
+#rival div { flex-direction: row-reverse }
+#rival b { margin: 0 0 0 auto }
+#rival progress { transform: scaleX(-1) }
+#clock { display: grid; place-items: center; background: #0a152d; min-width: 3.8em; padding: .43em .41em; border-bottom: .16em solid var(--amber) }
+#clock strong { font-size: 1.68em; font-variant-numeric: tabular-nums }
+#clock small { margin-top: .26em; font: 800 .64em "Segoe UI",sans-serif; letter-spacing: .086em; color: var(--amber) }
+#callout {
+  position: fixed; left: 50%; top: 41vh; transform: translate(-50%,-50%) skew(-8deg);
+  color: var(--paper); text-shadow: 0 .065em #e54345, .05em .1em #132349; white-space: nowrap;
+  font-size: clamp(40px,10vmin,135px); letter-spacing: -.055em;
+}
 #overlay { display: grid; place-items: center; padding: 3vh 3vw; background: #071329aa; backdrop-filter: blur(7px); z-index: 3 }
 #panel {
   background: linear-gradient(125deg,#183151fb,#101c34fb); width: min(92vw, 580px); padding: clamp(24px,3.3vw,48px);
@@ -315,6 +355,15 @@ progress::-webkit-progress-value { background: var(--aqua) }
 .touch #rides, .touch #descend, .touch #vortex { grid-area: 1 / 1 }
 .touch #flight, .touch #gauntlet { grid-area: 1 / 2 }
 .touch #nova { grid-area: 1 / 3 }
+.touch #actions:has(#descend:not([hidden])) #jump { grid-area: 1 / 2 }
+.touch #actions:has(#descend:not([hidden])) #flight { grid-area: 1 / 1 }
+.touch #actions #descend { grid-area: 2 / 2; --accent: var(--amber) }
+.touch #versus { top: var(--top); left: var(--left); right: calc(var(--right) + 53px) }
+.touch #hud[data-zone="duel"] #pause { right: var(--right) }
+.touch #hud[data-zone="duel"] #jump { grid-area: 1 / 1 }
+.touch #guard { grid-area: 1 / 2 }
+.touch #punch { grid-area: 2 / 1 }
+.touch #kick { grid-area: 2 / 2 }
 .touch #actions > button {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   padding: 0; border-radius: 50%; background: linear-gradient(140deg,#1b3a58e6,#0a1733dc);

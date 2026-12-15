@@ -3,10 +3,11 @@ import { Scenery, coral, glow, group, halfPi, ink, ivory, mint, part, ring, sign
 import { highSchool } from './campus.ts'
 import { district } from './district.ts'
 import { residential, windowPane } from './homes.ts'
-import { bounds, distance, ground, pavement, sites, Space, start, streets } from './map.ts'
+import { bounds, distance, ground, pavement, sites, Space, spots, start, streets, type Spot } from './map.ts'
 import { bulb, halo, metal, siding, unlit } from './materials.ts'
 import { bears as clearing } from './neighbors.ts'
 import { landscape, shrub } from './plants.ts'
+import { collected, type Progress } from './progress.ts'
 import { along, Paving } from './roads.ts'
 import { rotaryPark } from './rotary.ts'
 import { highway } from './skyway.ts'
@@ -56,10 +57,11 @@ function landmark(root: T.Group, s: Scenery, space: Space, roads: Paving, i: num
   }
 }
 
-function gate(root: T.Group, i: number) {
-  const { gate: { x, z }, facing, color } = sites[i]
+function gate(root: T.Group, spot: Spot) {
+  const { x, z, angle, color } = spot
+  const duel = 'rival' in spot
   const base = group(root, x, ground(x, z) + .12, z)
-  base.rotation.y = facing
+  base.rotation.y = angle
   part(base, 'pillar', ink, 0, .02, 0, 5.45, .14, 5.45)
   ring(base, color, 2.52, .05, 0, .105, 0, true)
   const axis = group(base, 0, 2.89, 0)
@@ -90,6 +92,17 @@ function gate(root: T.Group, i: number) {
   axis.add(disc)
   const star = part(axis, 'crystal', color, 0, 0, .26, 1.05, 1.64, 1.05, true)
   glow(star, color, 4)
+  if (duel) {
+    base.scale.setScalar(.81)
+    for (const side of [-1, 1]) {
+      const face = group(axis, 0, 0, side * .36)
+      face.rotation.y = side > 0 ? 0 : Math.PI
+      sign(face, 'VS', 0, 0, 0, 2.37, 1.57, '#13203e', color).material.side = T.FrontSide
+      sign(face, spot.name.toUpperCase(), 0, 3.35, 0, 5.81, .81, '#13203e', color).material.side = T.FrontSide
+      for (const dir of [-1, 1])
+        part(face, 'box', color, dir * 1.45, 0, 0, .136, 1.59, .1, true).rotation.z = -.24
+    }
+  }
   const beam = new T.Mesh(new T.CylinderGeometry(.65, .23, 32, 12), new T.MeshBasicMaterial({
     color, transparent: true, depthWrite: false, opacity: .29, blending: T.AdditiveBlending,
   }))
@@ -101,8 +114,9 @@ function gate(root: T.Group, i: number) {
     star.rotation.y = time * 2
     star.position.y = Math.sin(time * 2) * .27
     disc.material.uniforms.time.value = time
-    beam.visible = star.visible = !done
-    disc.visible = !done
+    beam.visible = !done
+    star.visible = !duel && !done
+    disc.visible = duel || !done
   }
 }
 
@@ -262,17 +276,17 @@ export function neighborhood(parent: T.Scene) {
   landscape(s, space, paving)
   const animate = paving.build(root)
   s.build(staticArt)
-  const portals = sites.map((_, i) => gate(root, i))
+  const gates = spots.filter(s => s.gate).map(spot => ({ spot, update: gate(root, spot) }))
   return {
     root, space,
-    update(time: number, position: T.Vector3, cleared: number, eye: T.Vector3, night: boolean, scenic: boolean) {
+    update(time: number, position: T.Vector3, save: Progress, eye: T.Vector3, night: boolean, scenic: boolean) {
       animate(time, night, eye)
       festival(time)
       for (const m of staticArt.children) {
         if (m instanceof T.InstancedMesh && m.boundingSphere)
           m.visible = m.boundingSphere.distanceToPoint(eye) < m.userData.range
       }
-      portals.forEach((update, i) => update(time, !!(cleared & (1 << i)), scenic))
+      gates.forEach(({ spot, update }) => update(time, collected(save, spot), scenic))
       return scenic ? undefined : greet(time, position)
     },
   }

@@ -24,6 +24,9 @@ export class Runner {
   flying = false
   gliding = false
   flightLeft = flightDuration
+  altitude = 0
+  atCeiling = false
+  rush = 0
   ride?: Ride
   flip = 0
   private endless = false
@@ -34,6 +37,8 @@ export class Runner {
   get speed() { return Math.hypot(this.velocity.x, this.velocity.z) }
   get wingsReady() { return this.flightLeft >= 2 }
   get wingsOpen() { return this.flying || this.gliding }
+  get canClimb() { return this.flying || this.ride === 'glider' }
+  get boosted() { return this.rush > 0 && !this.ride && !this.wingsOpen }
 
   moveTo(p: Point, yaw: number, space: Space) {
     this.pos.set(p.x, space.floor(p.x, p.z), p.z)
@@ -42,6 +47,8 @@ export class Runner {
     this.pitch = -.13
     this.flying = this.gliding = this.endless = false
     this.flightLeft = flightDuration
+    this.altitude = 0
+    this.atCeiling = false
     this.grounded = true
     this.ride = undefined
     this.lastNote = -1
@@ -67,12 +74,16 @@ export class Runner {
     if (note < 0) this.lastNote = -1
     else if (this.grounded && note !== this.lastNote) {
       this.lastNote = note
-      this.dash = 0
-      this.grounded = false
-      this.jumps = 1
-      this.velocity.y = 12
+      this.bounce(12)
       return note
     }
+  }
+
+  bounce(speed: number) {
+    this.dash = 0
+    this.grounded = false
+    this.jumps = 1
+    this.velocity.y = speed
   }
 
   jump() {
@@ -81,7 +92,7 @@ export class Runner {
     if (this.ride === 'board') this.flip = 1
     this.jumps++
     this.grounded = false
-    this.velocity.y = this.flip ? 10.1 : this.jumps === 1 ? 8.7 : 8.1
+    this.velocity.y = this.flip ? 10.1 : this.boosted ? 11 : this.jumps === 1 ? 8.7 : 8.1
     return true
   }
 
@@ -113,7 +124,8 @@ export class Runner {
       r = stick.right
     }
     const sprint = !!stick || keys.has('ShiftLeft') || keys.has('ShiftRight')
-    const speed = this.ride ? rideSpeed[this.ride][sprint ? 1 : 0] : this.flying ? (sprint ? 24 : 15) : sprint ? 12.4 : 6.7
+    const speed = this.ride ? rideSpeed[this.ride][sprint ? 1 : 0] : this.flying ? (sprint ? 24 : 15) :
+      (sprint ? 12.4 : 6.7) * (this.boosted ? 1.6 : 1)
     if (this.ride === 'glider' && !f && !r) f = 14 / speed
     const c = Math.cos(this.yaw), s = Math.sin(this.yaw)
     return new Vector3(s * f + c * r, 0, s * r - c * f).clampLength(0, 1).multiplyScalar(speed)
@@ -125,12 +137,13 @@ export class Runner {
     this.cooldown = dashCooldown
     const dir = this.movement(keys).normalize()
     if (!dir.lengthSq()) dir.set(Math.sin(this.yaw), 0, -Math.cos(this.yaw))
-    const lift = this.ride === 'glider' ? this.velocity.y : 0
+    const lift = this.canClimb ? this.velocity.y : 0
     this.velocity.copy(dir).multiplyScalar(this.ride === 'bike' ? 39 : 30).setY(lift)
     return true
   }
 
   step(dt: number, keys: Input, space: Space, inArena: boolean) {
+    this.rush = Math.max(0, this.rush - dt)
     if (this.flying && !this.endless) {
       this.flightLeft = Math.max(0, this.flightLeft - dt)
       if (!this.flightLeft) this.toggleFlight(false)
@@ -138,7 +151,8 @@ export class Runner {
       this.flightLeft = Math.min(flightDuration, this.flightLeft + dt * 5)
     }
     this.yaw += (Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft'))) * dt * 2.37
-    this.pitch = clamp(this.pitch + (Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown'))) * dt * 1.4, -.85, .68)
+    const up = keys.has('ArrowUp'), down = keys.has('ArrowDown')
+    if (!this.canClimb) this.pitch = clamp(this.pitch + (Number(up) - Number(down)) * dt * 1.4, -.85, .68)
     this.dash = Math.max(0, this.dash - dt)
     this.cooldown = Math.max(0, this.cooldown - dt)
     this.flip = Math.max(0, this.flip - dt / .7)
@@ -149,14 +163,15 @@ export class Runner {
       v.x = MathUtils.damp(v.x, dir.x, grip, dt)
       v.z = MathUtils.damp(v.z, dir.z, grip, dt)
     }
-    if (this.ride === 'glider') {
-      const sink = keys.has('Space') ? -1.15 : -2.65
-      v.y = v.y > 0 ? v.y - glideGravity * dt : MathUtils.damp(v.y, sink, 5, dt)
+    const climb = Number(up || keys.has('Space')) - Number(down || keys.has('KeyC'))
+    if (this.flying) {
+      v.y = climb ? climb * 17 : MathUtils.damp(v.y, 0, 10, dt)
+    } else if (this.ride === 'glider') {
+      if (climb < 0) v.y = -13
+      else if (climb > 0) v.y = Math.max(6, v.y - glideGravity * dt)
+      else v.y = v.y > 0 ? v.y - glideGravity * dt : MathUtils.damp(v.y, -2.65, 5, dt)
     } else if (!this.dash) {
-      if (this.flying) {
-        const climb = Number(keys.has('Space')) - Number(keys.has('KeyC'))
-        v.y = MathUtils.damp(v.y, 12 * climb, 6, dt)
-      } else if (this.gliding) v.y = MathUtils.damp(v.y, -11, 5, dt)
+      if (this.gliding) v.y = MathUtils.damp(v.y, -11, 5, dt)
       else v.y -= 23 * dt
     }
     const angle = inArena ? this.yaw : this.speed > .25 ? Math.atan2(v.x, -v.z) : this.face
@@ -175,7 +190,8 @@ export class Runner {
       }
       const { floor, ceiling } = space.resolve(p)
       p.y += v.y * dt / steps
-      const limit = this.flying ? Math.min(73, ceiling) : ceiling
+      const limit = this.canClimb ? Math.min(73, ceiling) : ceiling
+      this.atCeiling = p.y >= limit
       if (p.y > limit) { p.y = limit; v.y = 0 }
       if (v.y <= 0 && (followSlope || p.y <= floor + (this.grounded ? .26 : 0))) {
         p.y = floor
@@ -187,6 +203,7 @@ export class Runner {
         p.y = Math.max(floor, p.y)
         this.grounded = false
       }
+      this.altitude = p.y - floor
     }
   }
 

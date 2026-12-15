@@ -1,20 +1,23 @@
 import * as T from 'three'
-import { Neighbors } from './actors.ts'
+import { FreeThrow, gymLine, onTarget, type Activity } from './activities.ts'
+import { Neighbors, Playthings } from './actors.ts'
 import { Arena, magic, Particles } from './arena.ts'
 import { contactShadow, halfPi, mint } from './art.ts'
 import { arenaStart, Battle } from './battle.ts'
 import type { Zone } from './charts.ts'
 import { bridge, chimes, highwayCoordinates, highwayHeight, yard } from './corridor.ts'
+import { Duel, strikes } from './duel.ts'
 import { courseMarkers } from './gear.ts'
 import { Hero } from './hero.ts'
 import { action, closest, el, show, toast, touchMode, updateHud, type Screen } from './hud.ts'
 import { interior } from './interiors.ts'
 import { Lens } from './lens.ts'
-import { bearing, bounds, clamp, ground, sites, spots, start, stops, venues, type Spot } from './map.ts'
+import { bearing, bounds, clamp, distance, ground, portals, sites, spots, start, stops, venues, type Spot } from './map.ts'
 import { flightDuration, Runner } from './motion.ts'
 import { conversation, waffles, type Chat } from './neighbors.ts'
 import { complete, fresh, load, store } from './progress.ts'
 import { courses, rides, TimeTrial, type Ride } from './rides.ts'
+import { DuelRing } from './ring.ts'
 import { Sky } from './sky.ts'
 import { Sound } from './sound.ts'
 import { bindTouch } from './touch.ts'
@@ -38,8 +41,10 @@ const sky = new Sky(scene)
 const town = neighborhood(scene)
 const rooms = venues.map((_, i) => interior(scene, i))
 const neighbors = new Neighbors(scene)
+const games = new Playthings(scene)
 const markers = courseMarkers(town.root)
 const arena = new Arena(scene)
+const ring = new DuelRing(scene)
 const particles = new Particles(scene)
 const player = new Runner()
 const hero = new Hero()
@@ -104,11 +109,11 @@ function releaseKeys() {
   keys.clear()
   touch.reset()
   dragging = false
-  if (zone.kind === 'arena') zone.fight.release()
+  if ('fight' in zone) zone.fight.release()
 }
 
 function lockHelp() {
-  if (screen === 'play' && !touchMode()) toast('Drag to look or use the arrow keys', 3)
+  if (screen === 'play' && zone.kind !== 'duel' && !touchMode()) toast('Drag to look or use the arrow keys', 3)
 }
 
 function display(next: Screen) {
@@ -138,17 +143,22 @@ function display(next: Screen) {
 function switchZone(next: Zone) {
   zone = next
   trial = undefined
+  games.shot = undefined
+  games.streak = 0
+  if ('fight' in zone) player.rush = 0
   neighbors.danceUntil = neighbors.petUntil = 0
   releaseKeys()
   particles.clear()
   toast('')
   town.root.visible = next.kind === 'street'
   hero.root.scale.setScalar(next.kind === 'street' ? .825 : 1)
-  shadow.visible = next.kind !== 'arena'
+  shadow.visible = !('fight' in next)
+  hero.root.visible = next.kind !== 'duel'
   rooms.forEach((room, i) => { room.root.visible = next.kind === 'room' && next.index === i })
   arena.root.visible = next.kind === 'arena'
+  ring.root.visible = next.kind === 'duel'
   space = next.kind === 'street' ? town.space : next.kind === 'room' ? rooms[next.index].space : arena.space
-  sky.set(next.kind === 'arena' ? next.fight.stage + 1 : next.kind === 'room' ? -1 : 0, save.cleared === 7, night)
+  sky.set('fight' in next ? next.fight.stage + 1 : next.kind === 'room' ? -1 : 0, save.cleared === 7, night)
 }
 
 function lighting() {
@@ -163,6 +173,7 @@ function lighting() {
 function street(destination?: Spot, leaving = false) {
   switchZone({ kind: 'street' })
   if (!destination) {
+    player.rush = 0
     player.moveTo(start, start.yaw, space)
     return
   }
@@ -192,7 +203,8 @@ function ride(id: Ride, timed: boolean) {
     trial = undefined
     player.mount(id)
     const key = touchMode() ? trick : 'Space'
-    const tip = id === 'glider' ? `Hold ${key} to stay aloft` : id === 'board' ? `${key} for a kickflip` : `${key} to clear curbs`
+    const tip = id === 'glider' ? (touchMode() ? 'Hold Rise or Down' : 'Up / Down arrows to climb or dive') :
+      id === 'board' ? `${key} for a kickflip` : `${key} to clear curbs`
     toast(`${name}  /  ${tip}`, 2.5)
   }
   if (id === 'bike') sound.bell()
@@ -206,8 +218,17 @@ function acceptReply() {
   const { effect } = chat.reply
   if (typeof effect === 'object') return ride(effect.ride, effect.trial)
   if (effect === 'yard') return visit(yard)
+  if (effect === 'rail') {
+    street(portals[1])
+    display('play')
+    return
+  }
   if (zone.kind === 'room') zone.talked = true
-  if (effect === 'pet') {
+  if (effect === 'hoops') {
+    player.moveTo(gymLine, bearing(gymLine, gymLine.rim), space)
+    player.pitch = .06
+    toast('Shoot when the marker is green')
+  } else if (effect === 'pet') {
     neighbors.petUntil = elapsed + 2.5
     toast('Waffles approves!', 1.8)
     sound.bark()
@@ -242,6 +263,50 @@ function fight(stage: number) {
   toast(touchMode() ? 'Hold Combo  /  Dodge pink circles' : 'Hold click or F for a combo  /  Dodge pink circles', 2.8)
 }
 
+function duel(stage: number) {
+  returnTo = portals[stage]
+  switchZone({ kind: 'duel', fight: new Duel(stage) })
+  player.moveTo(arenaStart, 0, space)
+  sound.dash()
+}
+
+function use(item: Activity) {
+  if (item.use === 'hoops') {
+    if (games.shot) return
+    player.dash = 0
+    player.velocity.set(0, 0, 0)
+    player.yaw = player.face = bearing(player.pos, item.rim)
+    player.pitch = .06
+    games.shot = new FreeThrow(player.pos, item, elapsed)
+    sound.jump()
+    return
+  }
+  if (item.use === 'bounce') {
+    player.bounce(26)
+    sound.jump()
+    toast('Glaze off!', 1.4)
+  } else if (item.use === 'jam') {
+    neighbors.danceUntil = elapsed + 4.8
+    sound.jam()
+    toast('Neighborhood dance party!')
+  } else if (item.use === 'coffee') {
+    player.rush = 30
+    sound.bell()
+    toast('Star latte  /  Run faster and jump higher for 30s')
+  } else {
+    if (!save.pixels && !onTarget(elapsed)) {
+      toast('Miss! Time it in the green zone.', 1.3)
+      sound.impact()
+      return
+    }
+    save.pixels = !save.pixels
+    persist()
+    toast(save.pixels ? 'Jackpot! Pixel trail equipped' : 'Pixel trail off')
+    sound.pop()
+  }
+  particles.add(player.pos, item.use === 'coffee' ? 0xffba52 : 0xff86cc, 45, 6)
+}
+
 function interact() {
   const near = action(player, zone, save)
   if (!near) return
@@ -259,9 +324,13 @@ function interact() {
     sound.quack()
     toast(`${find} rescued!`)
     if (complete(save)) display('finale')
+  } else if ('use' in near) {
+    use(near)
   } else if ('kind' in near) {
     chat = conversation(near, save)
     display('chat')
+  } else if ('rival' in near) {
+    duel(near.index)
   } else {
     returnTo = near
     if (near.gate) fight(near.index)
@@ -280,7 +349,7 @@ function flight() {
   if (player.flying) {
     trial = undefined
     player.pitch = Math.min(player.pitch, -.32)
-    toast(touchMode() ? 'Hold Rise or Down  /  Tap Land to glide' : 'Space to rise  /  C to descend  /  R to land', 3.5)
+    toast(touchMode() ? 'Hold Rise or Down  /  Release to hover' : 'Up / Down arrows or Space / C  /  Release to hover', 3.5)
   } else toast('Gliding down', 1.2)
   particles.add(player.pos, mint, 25)
   sound.dash()
@@ -341,8 +410,9 @@ function onButton(button: HTMLButtonElement) {
     }
     street()
     display('title')
-  } else if (option === 'retry' && zone.kind === 'arena') {
-    fight(zone.fight.stage)
+  } else if (option === 'retry' && 'fight' in zone) {
+    if (zone.kind === 'duel') duel(zone.fight.stage)
+    else fight(zone.fight.stage)
     display('play')
   } else if (option === 'travel' || option === 'leave' || option === 'fly') {
     if (option === 'travel') street(spots[Number(button.dataset.index)])
@@ -401,6 +471,12 @@ function press(code: string) {
     return
   }
   if (screen !== 'play') return
+  if (zone.kind === 'duel') {
+    if (code === 'KeyF') zone.fight.request('punch')
+    if (code === 'KeyG') zone.fight.request('kick')
+    if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') zone.fight.request('jump')
+    return
+  }
   if (zone.kind === 'arena') {
     if (code === 'KeyF') zone.fight.request('combo')
     if (code === 'KeyG') zone.fight.request('gauntlet')
@@ -456,6 +532,10 @@ canvas.addEventListener('wheel', e => {
 canvas.addEventListener('mousedown', e => {
   if (screen === 'scenic') { dragging = true; return }
   if (screen !== 'play') return
+  if (zone.kind === 'duel') {
+    if (e.button === 0 || e.button === 2) zone.fight.request(e.button === 0 ? 'punch' : 'kick')
+    return
+  }
   dragging = true
   if (zone.kind === 'arena') {
     if (e.button === 0) {
@@ -469,6 +549,7 @@ window.addEventListener('mouseup', e => {
   if (e.button === 0) keys.delete('Mouse0')
 })
 function look(dx: number, dy: number) {
+  if (zone.kind === 'duel') return
   const touch = touchMode()
   player.yaw += dx * (touch ? .008 : .00242)
   player.pitch = clamp(player.pitch - dy * (touch ? .006 : .00213), -.85, .68)
@@ -478,6 +559,33 @@ window.addEventListener('mousemove', e => {
   if (screen !== 'play' || (!dragging && document.pointerLockElement !== canvas)) return
   look(e.movementX, e.movementY)
 })
+
+function spar(dt: number, match: Duel) {
+  const phase = match.phase
+  const right = input.has('KeyD') || input.has('ArrowRight')
+  const left = input.has('KeyA') || input.has('ArrowLeft')
+  const contacts = match.step(dt, {
+    axis: right || left ? Number(right) - Number(left) : touch.stick.right,
+    low: input.has('KeyS') || input.has('ArrowDown') || touch.stick.forward < -0.42,
+    guard: input.has('KeyE'),
+  })
+  if (phase === 'ready' && match.phase === 'fight') sound.bell()
+  for (const { target, blocked, direction, y, kind } of contacts) {
+    const heavy = strikes[kind].damage > 10
+    sound.strike(blocked, heavy)
+    particles.add(new T.Vector3(target.x - direction * .33, y, .24),
+      blocked ? 0x88cbff : heavy ? 0xff8745 : 0xffdf82, blocked ? 9 : heavy ? 24 : 15, heavy ? 4 : 2.5)
+  }
+  ring.update(match, camera, elapsed)
+  if (match.result) {
+    if (match.result === 'win') {
+      save.duels |= 1 << match.stage
+      persist()
+    }
+    sound.melody(match.result === 'win')
+    display(match.result)
+  } else updateHud(dt, elapsed, player, zone, save, camera)
+}
 
 function combat(dt: number, battle: Battle) {
   const hp = battle.shield
@@ -543,6 +651,11 @@ function activities(dt: number) {
 }
 
 function play(dt: number) {
+  if (zone.kind === 'street' && player.grounded && !player.ride && !trial) {
+    const portal = portals.find(p => distance(player.pos, p) < 1 && Math.abs(player.pos.y - ground(p.x, p.z)) < 1)
+    if (portal) duel(portal.index)
+  }
+  if (zone.kind === 'duel') return spar(dt, zone.fight)
   const battle = zone.kind === 'arena' ? zone.fight : undefined
   const wasFlying = player.flying, wingsOpen = player.wingsOpen
   player.step(dt, input, space, !!battle)
@@ -577,7 +690,8 @@ function play(dt: number) {
   }
   hero.buddy.visible = save.ducks === 7 && !battle
   hero.hat.visible = save.hat && !battle
-  hero.animate(dt, elapsed, player, battle, elapsed < neighbors.danceUntil && player.grounded && !player.ride)
+  const dancing = elapsed < neighbors.danceUntil && player.grounded && !player.ride
+  hero.animate(dt, elapsed, player, battle, dancing, games.shot)
   if (zone.kind === 'room') rooms[zone.index].update(elapsed, !!(save.ducks & (1 << zone.index)))
   if (zone.kind === 'street') {
     const { x, z } = player.pos
@@ -588,6 +702,10 @@ function play(dt: number) {
   }
   if (player.dash || player.wingsOpen || player.flip)
     particles.add(hero.root.localToWorld(new T.Vector3(0, 1.25, .47)), mint, 2, .9)
+  if (!battle && (player.boosted || save.pixels) && player.speed > 1) {
+    const tint = save.pixels ? chimes[Math.floor(elapsed * 13) % chimes.length].color : 0xffba52
+    particles.add(player.pos, tint, 3, 1.6)
+  }
   sound.ambience(elapsed, player.grounded && !player.ride ? player.speed : 0, zone.kind === 'street')
   if (screen === 'play') updateHud(dt, elapsed, player, zone, save, camera, trial)
 }
@@ -602,7 +720,8 @@ function frame(now: number) {
   last = now
   if (screen !== 'play' && screen !== 'title' && screen !== 'scenic' && screen !== 'chat') return
   elapsed += dt
-  const fov = screen === 'title' || screen === 'chat' ? 47 : screen === 'scenic' ? viewfinder.shot.fov : 61 + (player.dash ? 8 : 0)
+  const fov = screen === 'title' || screen === 'chat' ? 47 : screen === 'scenic' ? viewfinder.shot.fov :
+    zone.kind === 'duel' ? 38 : 61 + (player.dash ? 8 : 0)
   if (camera.fov !== fov) {
     camera.fov = fov
     camera.updateProjectionMatrix()
@@ -618,10 +737,21 @@ function frame(now: number) {
     }
   } else play(dt)
   neighbors.update(elapsed, player, zone, save.dog, scenic, chat?.who)
+  const shot = games.update(elapsed, player, zone, scenic, elapsed < neighbors.danceUntil)
+  if (shot) {
+    if (shot.swish) {
+      particles.add(shot.rim, 0xffbe33, 32)
+      sound.bell()
+      toast(`Swish!  /  ${games.streak} in a row`, 1.4)
+    } else {
+      sound.impact()
+      toast('Airball! Try the green zone.', 1.4)
+    }
+  }
   if (chat) neighbors.portrait(camera, space, chat.who)
   if (zone.kind === 'street') {
     markers(elapsed, trial)
-    const surprise = town.update(elapsed, player.pos, save.cleared, camera.position, night, scenic)
+    const surprise = town.update(elapsed, player.pos, save, camera.position, night, scenic)
     if (surprise) {
       toast('Secret picnic  /  The Little Bears say hi!', 3)
       sound.melody(true)

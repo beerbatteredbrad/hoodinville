@@ -1,12 +1,15 @@
+import { activities } from './activities.ts'
 import type { Battle } from './battle.ts'
 import { bridge, businesses, onHighway, ramp, schoolBlocks, woodin } from './corridor.ts'
+import type { Duel } from './duel.ts'
 import { bounds, campus, circuit, exit, houses, pavement, pond, rotary, sites, spots, stops, streets, track, treesAt, turnaround, venues, type Point } from './map.ts'
 import type { Runner } from './motion.ts'
 import { neighbors, waffles } from './neighbors.ts'
 import { collected, type Progress } from './progress.ts'
 import type { TimeTrial } from './rides.ts'
 
-export type Zone = { kind: 'street' } | { kind: 'room'; index: number; talked?: boolean } | { kind: 'arena'; fight: Battle }
+export type Zone = { kind: 'street' } | { kind: 'room'; index: number; talked?: boolean } |
+  { kind: 'arena'; fight: Battle } | { kind: 'duel'; fight: Duel }
 
 const tau = Math.PI * 2
 const { west, east, north, south } = bounds
@@ -158,7 +161,7 @@ export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, pro
     for (const spot of spots) {
       const p = large && !spot.gate && spot.index === 1 ? { x: spot.x, z: spot.z - 19 } : spot
       mark(p, collected(progress, spot) ? '#b8c8d8' : spot.color,
-        collected(progress, spot) ? '\u2713' : spot.gate ? `${spot.index + 1}` : venues[spot.index].symbol, spot.gate)
+        collected(progress, spot) ? '\u2713' : 'rival' in spot ? 'VS' : spot.gate ? `${spot.index + 1}` : venues[spot.index].symbol, spot.gate)
     }
   } else if (zone.kind === 'arena') {
     circle(x(0), z(0), 21 * scale, '#385177')
@@ -172,6 +175,10 @@ export function chart(canvas: HTMLCanvasElement, player: Runner, zone: Zone, pro
   }
   if (!large && zone.kind !== 'arena') {
     const room = zone.kind === 'room' ? zone.index : undefined
+    for (const p of activities) if (p.room === room) {
+      circle(x(p.x), z(p.z), 8, '#081935')
+      circle(x(p.x), z(p.z), 5, '#68ffe3')
+    }
     for (const n of neighbors) {
       if (n.room !== room || n.kind === 'bears' || (n === waffles && progress.dog)) continue
       circle(x(n.x), z(n.z), 10, '#081935')

@@ -51,6 +51,15 @@ export class Sound {
     }
   }
   impact() { this.tone(138, 44, .35, .41, 'sawtooth') }
+  strike(blocked: boolean, heavy: boolean) {
+    if (blocked) {
+      this.tone(890, 470, .13, .19, 'triangle')
+      this.tone(1470, 960, .17, .09)
+    } else {
+      this.tone(heavy ? 149 : 218, 38, heavy ? .31 : .18, .74)
+      this.tone(327, 56, .082, .23, 'sawtooth')
+    }
+  }
   pop() { this.tone(460, 85, .21, .34); this.tone(1319, 1976, .19, .14, 'sine', .04) }
   click() { this.tone(523, 880, .12, .26) }
   note(index: number) {
@@ -65,6 +74,13 @@ export class Sound {
   bell() {
     this.tone(1397, 1397, .68, .23)
     this.tone(1760, 1760, .81, .22, 'sine', .11)
+  }
+  jam() {
+    for (let i = 0; i < 24; i++) {
+      const note = [196, 294, 392, 247, 330, 294, 392, 494][i % 8]
+      this.tone(note, note, .24, .24, 'triangle', i * .2)
+      if (i % 2 === 0) this.tone(148, 46, .23, .47, 'sine', i * .2)
+    }
   }
   quack() {
     this.tone(493, 279, .22, .28, 'square')

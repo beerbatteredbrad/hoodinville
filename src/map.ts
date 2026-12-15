@@ -65,10 +65,16 @@ export const sites = [
   },
 ]
 export const venues: (typeof sites[number] | typeof woodin)[] = [...sites, woodin, donuts]
-export const spots = venues.flatMap((s, index) => {
+export const portals = [
+  { name: 'Creek Clash', rival: 'Cinder', x: 38, z: -32.15, angle: -1.83, color: '#ff7952' },
+  { name: 'Rail Jam', rival: 'Switch', x: 145.5, z: -147.8, angle: 1.33, color: '#c4f75a' },
+  { name: 'Neon Skyline', rival: 'Vesper', x: -98, z: 145, angle: 2.38, color: '#ce8bff' },
+].map((p, index) => ({ ...p, index, gate: true }))
+const landmarks = venues.flatMap((s, index) => {
   const door = { ...s.door, name: s.name, index, gate: false, angle: s.angle, color: s.color }
   return 'gate' in s ? [{ ...s.gate, name: s.rift, index, gate: true, angle: s.facing, color: s.color }, door] : [door]
 })
+export const spots = [...landmarks, ...portals]
 export type Spot = typeof spots[number]
 export const exit = { x: 0, z: 10 }
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)

@@ -27,8 +27,8 @@ export const courses = {
       [184, -149.5], [181, -142.6], [171, -140], [164, -138]]),
   },
   glider: {
-    name: 'Hang glider', trick: 'Float', color: '#ffd36c', title: 'Cloud Surf',
-    tip: 'Launch and ride the breeze', route: 'Surf thermals above 522',
+    name: 'Hang glider', trick: 'Rise', color: '#ffd36c', title: 'Cloud Surf',
+    tip: 'Climb, dive and coast on the breeze', route: 'Surf thermals above 522',
     start: onHighway(0, -121), radius: 6.25,
     rings: [[0, -85], [-3, -43], [4, 0], [0, 42], [-6, 84], [5, 126], [3, 168], [0, 210]].map(([u, v]) => {
       const { x, z } = onHighway(u, v)

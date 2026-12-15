@@ -5,7 +5,7 @@ import type { Progress } from './progress.ts'
 import { courses, type Ride } from './rides.ts'
 
 export interface Neighbor extends Point {
-  kind: 'mechanic' | 'skater' | 'pilot' | 'baker' | 'dog' | 'raccoon' | 'owl' | 'bears'
+  kind: 'mechanic' | 'skater' | 'filmer' | 'student' | 'hooper' | 'dj' | 'pilot' | 'baker' | 'dog' | 'raccoon' | 'owl' | 'bears'
   name: string
   job: string
   room?: number
@@ -16,7 +16,11 @@ export const bears: Neighbor = { kind: 'bears', name: 'The Little Bears', job: '
 export const neighbors: Neighbor[] = [
   { kind: 'mechanic', name: 'Mira', job: 'Bicycle mechanic', x: 14.4, z: -33.4 },
   waffles,
-  { kind: 'skater', name: 'Kit', job: 'Rotary regular', x: 164.9, z: -148.3 },
+  { kind: 'skater', name: 'Kit', job: 'Rotary skate crew / 16', x: 164.9, z: -148.3 },
+  { kind: 'filmer', name: 'Rue', job: 'Rotary clip editor / 17', x: 173, z: -147.4 },
+  { kind: 'student', name: 'Jules', job: 'Woodinville High / Junior', x: -142.3, z: -377 },
+  { kind: 'hooper', name: 'Miles', job: 'Falcons JV / Sophomore', room: 0, x: -4.6, z: 3.1 },
+  { kind: 'dj', name: 'Echo', job: 'Musical Yard teen volunteer', x: -591, z: 51.4 },
   { kind: 'pilot', name: 'Gale', job: 'Skyway flight club', ...onHighway(-5.8, -56.7) },
   { kind: 'raccoon', name: 'Mayor Crumbs', job: 'Underpass toll collector', x: 281, z: -98.5 },
   { kind: 'owl', name: 'Dewey', job: 'Story Lab librarian', room: venues.indexOf(woodin), x: 1.8, z: .25 },
@@ -41,7 +45,7 @@ interface Choice {
   ask: string
   answer: string
   button: string
-  effect: { ride: Ride; trial: boolean } | 'hat' | 'quacks' | 'pet' | 'dog' | 'dance' | 'yard'
+  effect: { ride: Ride; trial: boolean } | 'hat' | 'quacks' | 'pet' | 'dog' | 'dance' | 'yard' | 'rail' | 'hoops'
 }
 export interface Chat { who: Neighbor; line: string; choices: Choice[]; reply?: Choice }
 
@@ -62,12 +66,30 @@ export function conversation(who: Neighbor, save: Progress): Chat {
       return say('I fixed the brakes and installed a bell. It used to be a duck. Long story.',
         loan('bike', 'Use Hop to clear curbs. If you hear quacking, take it up with the mayor under the bridge.'), delivery)
     case 'skater':
-      return say('My signature move is the breakfast burrito. The secret? Tuck in the ends.',
-        loan('board', 'Push off, let go to coast, then hit Flip for a kickflip. The bowl is all yours.'),
-        race('board', 'Race you around the bowl!', 'Follow the gold rings out past the rail and back. A little steering goes a long way. My best time? Classified.'))
+      return say('POV: you said "last try" 47 kickflips ago.',
+        loan('board', 'Bail in front of your crush: -900 aura. Land the flip: WE ARE SO BACK.'),
+        race('board', 'Race you around the bowl!', 'Chat, bro thinks the gold rings are optional. Bowl speedrun any% incoming.'))
+    case 'filmer':
+      return say('The trick: 10/10. The footage: twelve seconds of my left shoe. I am so cooked.',
+        dance('Can I get in the edit?', 'Not the default emote in 4K. Chat, clip that.'),
+        { ask: 'What is the VS ring?', answer: 'POV: you found the boss fight before the tutorial. Switch at Rail Jam is built different.',
+          button: 'Visit Rail Jam portal', effect: 'rail' })
+    case 'student':
+      return say('Me when the bell rings and my next class is three business days away.',
+        loan('bike', 'Walking to class? In this economy? Bike arc unlocked.'),
+        race('bike', 'What about lunch?', 'Bro ordered ONE donut and got a whole delivery side quest. Gold rings or it didn\'t happen.'))
+    case 'hooper':
+      return say('Chat, is it still a trick shot if the trick is missing the entire backboard?',
+        { ask: 'Let me try a free throw', answer: 'Let bro cook. Green bar = W. Airball = we delete the footage.',
+          button: 'Step to the line', effect: 'hoops' },
+        dance('Show me your celebration', 'When you hit one free throw and suddenly the whole gym is your edit.'))
+    case 'dj':
+      return say('Nobody: ... Absolutely nobody: ... Me at recess: what if the floor was a piano?',
+        dance('Drop the beat', 'The beat dropped. So did my GPA. Worth it fr.'),
+        loan('glider', 'Bro really said "what if I skip the stairs" and equipped a whole hang glider. Valid.'))
     case 'pilot':
       return say('I asked a weather balloon how to fly. It gave me an inflated sense of confidence.',
-        loan('glider', 'The glider launches itself. Steer like you walk, hold Float to stay up, and it packs itself on landing.'),
+        loan('glider', 'The glider launches itself. Steer like you walk, hold Rise to climb or Down to dive. It packs itself on landing.'),
         race('glider', 'Teach me to surf the sky', 'Ride the breeze through eight rings above the Skyway. Each one lifts you. Miss one? Turn around or restart from Rides.'))
     case 'dog':
       return say(save.dog ? 'We have passed twelve excellent sticks. I have written them all down.' :
